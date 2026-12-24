@@ -19,6 +19,14 @@ func withAutoreleasepool(_ body: () throws -> Void) rethrows {
 }
 #endif
 
+func fixed(_ value: Double, _ places: Int) -> String {
+    #if canImport(Darwin)
+        unsafe String(format: "%.\(places)f", value)
+    #else
+        String(format: "%.\(places)f", value)
+    #endif
+}
+
 struct Options {
     var fixturesPath: String
     var includeText: Bool
@@ -772,9 +780,9 @@ func printResult(_ result: RunResult, label: String? = nil) {
     let prefix = label.map { "\($0) " } ?? ""
     if result.workload == .fixtures {
         let mb = Double(result.totalBytes) / (1024.0 * 1024.0)
-        print("\(prefix)Parsed \(result.parsedCount) files, \(String(format: "%.2f", mb)) MB in \(String(format: "%.2f", result.duration)) s")
+        print("\(prefix)Parsed \(result.parsedCount) files, \(fixed(mb, 2)) MB in \(fixed(result.duration, 2)) s")
     } else {
-        print("\(prefix)Workload \(result.workload.rawValue) completed in \(String(format: "%.2f", result.duration)) s")
+        print("\(prefix)Workload \(result.workload.rawValue) completed in \(fixed(result.duration, 2)) s")
     }
 }
 
@@ -800,7 +808,7 @@ if options.abMode {
         printResult(resultB, label: "B:")
         let delta = resultB.duration - resultA.duration
         let pct = resultA.duration > 0 ? (delta / resultA.duration) * 100.0 : 0
-        print("Δ: \(String(format: "%.2f", delta)) s (\(String(format: "%.1f", pct))%)")
+        print("Δ: \(fixed(delta, 2)) s (\(fixed(pct, 1))%)")
     } catch {
         writeStderr("Error running workloads: \(error)\n")
         exit(1)

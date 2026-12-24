@@ -473,7 +473,8 @@ extension String {
     @usableFromInline
     @inline(__always)
     static func toHexString(n: Int) -> String {
-        return String(format: "%2x", n)
+        let digits = String(UInt32(truncatingIfNeeded: n), radix: 16)
+        return digits.count < 2 ? " " + digits : digits
     }
 
     @inline(__always)
