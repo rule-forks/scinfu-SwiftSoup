@@ -30,7 +30,7 @@ extension Standard.Page.Reader {
             if let next = tree.forest.next(after: node) { pending.append((next, parent)) }
             guard let content = content(of: node) else { continue }
             let index = page.nodes.count
-            if case .text(let text) = content, case .text(let pieces)? = positions[node], pieces.count > 1 {
+            if case .text(let text) = content, case .text(let pieces)? = positions[node], isDivided(pieces) {
                 append(text, pieces, in: parent)
                 continue
             }
@@ -119,6 +119,13 @@ extension Standard.Page.Reader {
         page.nodes.append(
             Standard.Page.Node(parent: parent, depth: depth, content: content, opening: opening, source: whole)
         )
+    }
+
+    private func isDivided(_ pieces: [WHATWG.HTML.Position.Piece]) -> Bool {
+        zip(pieces, pieces.dropFirst()).contains { left, right in
+            left.range.upperBound > right.range.lowerBound
+                || source[left.range.upperBound..<right.range.lowerBound].contains { $0 != 0 }
+        }
     }
 
     private mutating func append(_ text: String, _ pieces: [WHATWG.HTML.Position.Piece], in parent: Int?) {

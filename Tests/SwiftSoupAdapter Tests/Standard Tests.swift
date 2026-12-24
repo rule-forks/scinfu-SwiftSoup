@@ -60,6 +60,17 @@ import Testing
         #expect(sources("<ul><li>x</ul>")[3] == "<ul><li>x</ul>")
     }
 
+    @Test func `ignored tags divide a text and ignored null characters do not`() {
+        func texts(_ text: String) -> [String] {
+            page(text).nodes.compactMap { node in
+                if case .text(let text) = node.content { text } else { nil }
+            }
+        }
+        #expect(texts("<p>&eacute;</b>b</p>") == ["é", "b"])
+        #expect(texts("<p>a\0b</p>") == ["ab"])
+        #expect(sources("<p>a\0b</p>").last == "-")
+    }
+
     @Test func `what the end of the input breaks off has no source`() {
         for text in ["<", "&amp", "</", "<!--a", "<!--a>", "<!--", "</ a", "<?a"] {
             #expect(sources("<i>" + text).last == "-", "\(text)")
