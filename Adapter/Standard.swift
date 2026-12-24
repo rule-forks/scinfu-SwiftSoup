@@ -36,19 +36,72 @@ extension Standard {
 }
 
 extension Standard {
-    package static func element(_ name: String, in vocabulary: Vocabulary) -> String {
-        WHATWG.HTML.Parser.Foreign.element(name, in: namespace(of: vocabulary))
-    }
-
-    package static func attribute(_ name: String, in vocabulary: Vocabulary) -> String {
-        let attribute = WHATWG.HTML.Token.Attribute(name: name)
-        return WHATWG.HTML.Parser.Foreign.attribute(attribute, in: namespace(of: vocabulary)).name.qualified
-    }
-
-    private static func namespace(of vocabulary: Vocabulary) -> WHATWG.DOM.Namespace {
-        switch vocabulary {
-        case .svg: .svg
-        case .mathml: .mathml
+    package static func page(_ text: String, in context: Context?, recordsFaults: Bool) -> Page {
+        let parser = WHATWG.HTML.Parser(faults: recordsFaults ? .recorded : .ignored, positions: .recorded)
+        guard let context else {
+            let document = parser.document(text)
+            var reader = Page.Reader(document.tree, document.positions, Array(text.utf8))
+            reader.read(in: document.node, forms: document.forms)
+            if case .document(let properties) = document.tree.forest[document.node] {
+                reader.page.mode = mode(properties.mode)
+            }
+            reader.page.faults = document.faults.map(fault)
+            return reader.page
         }
+        var tree = WHATWG.HTML.Tree()
+        let document = tree.forest.create(WHATWG.DOM.Document(.html))
+        tree.forest.set(mode(context.mode), of: document)
+        let node = place(context, in: document, of: &tree)
+        guard let fragment = try? parser.fragment(text, in: node, of: &tree) else { return Page() }
+        var reader = Page.Reader(tree, fragment.positions, Array(text.utf8))
+        reader.read(in: fragment.node, forms: fragment.forms)
+        reader.page.mode = context.mode
+        reader.page.faults = fragment.faults.map(fault)
+        return reader.page
+    }
+
+    private static func place(
+        _ context: Context,
+        in document: WHATWG.DOM.Node,
+        of tree: inout WHATWG.HTML.Tree
+    ) -> WHATWG.DOM.Node {
+        let namespace: WHATWG.DOM.Namespace =
+            switch context.space {
+            case .html: .html
+            case .svg: .svg
+            case .mathml: .mathml
+            }
+        let attributes = context.encoding.map {
+            [WHATWG.DOM.Attribute(WHATWG.DOM.Name(local: "encoding"), $0)]
+        }
+        let node = tree.forest.create(
+            WHATWG.DOM.Name(local: context.name, namespace: namespace),
+            attributes ?? [],
+            in: document
+        )
+        guard context.isInForm else { return node }
+        let form = tree.forest.create(WHATWG.DOM.Name(local: "form", namespace: .html), in: document)
+        try? tree.forest.insert(node, before: nil, in: form)
+        return node
+    }
+
+    private static func mode(_ mode: WHATWG.DOM.Document.Mode) -> Mode {
+        switch mode {
+        case .standard: .standard
+        case .limited: .limited
+        case .quirks: .quirks
+        }
+    }
+
+    private static func mode(_ mode: Mode) -> WHATWG.DOM.Document.Mode {
+        switch mode {
+        case .standard: .standard
+        case .limited: .limited
+        case .quirks: .quirks
+        }
+    }
+
+    private static func fault(_ fault: WHATWG.HTML.Fault) -> (name: String, offset: Int) {
+        (fault.name.map { "\($0)" } ?? "unexpectedToken", fault.offset)
     }
 }

@@ -1,5 +1,6 @@
 extension Standard {
-    package enum Vocabulary {
+    package enum Space {
+        case html
         case svg
         case mathml
     }

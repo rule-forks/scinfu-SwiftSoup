@@ -25,11 +25,51 @@ import Testing
         #expect(Standard.mode(name: "html", publicID: "", systemID: nil, forceQuirks: false) == .standard)
     }
 
-    @Test func `foreign names get the spelling of their own vocabulary`() {
-        #expect(Standard.element("foreignobject", in: .svg) == "foreignObject")
-        #expect(Standard.element("foreignobject", in: .mathml) == "foreignobject")
-        #expect(Standard.attribute("viewbox", in: .svg) == "viewBox")
-        #expect(Standard.attribute("xlink:href", in: .svg) == "xlink:href")
-        #expect(Standard.attribute("definitionurl", in: .mathml) == "definitionURL")
+    func page(_ text: String) -> Standard.Page {
+        Standard.page(text, in: nil, recordsFaults: false)
+    }
+
+    func sources(_ text: String) -> [String] {
+        let bytes = Array(text.utf8)
+        return page(text).nodes.map { node in
+            node.source.map { String(decoding: bytes[$0], as: UTF8.self) } ?? "-"
+        }
+    }
+
+    @Test func `a node has its source where the source holds just that node`() {
+        #expect(
+            sources("<html><head></head><body><P A=1>x<br>&lt;</p></body></html>")
+                == [
+                    "<html><head></head><body><P A=1>x<br>&lt;</p></body></html>", "<head></head>",
+                    "<body><P A=1>x<br>&lt;</p></body>", "<P A=1>x<br>&lt;</p>", "x", "<br>", "&lt;",
+                ]
+        )
+        #expect(!page("<table><tr><td>x</table>").isReordered)
+    }
+
+    @Test func `a node has no source where its content stands elsewhere`() {
+        #expect(sources("<table>a</table>") == ["-", "-", "-", "a", "-"])
+        #expect(sources("<div><b>x</div>y") == ["-", "-", "-", "-", "-", "x", "-", "y"])
+        #expect(sources("<body><p>x</p></body>y") == ["-", "-", "-", "<p>x</p>", "x", "y"])
+        #expect(page("<table>a</table>").isReordered)
+        #expect(!page("<body><p>x</p></body>y").isReordered)
+    }
+
+    @Test func `a closed element that holds one left open has no source, except where its end tag may go`() {
+        #expect(sources("<div><i>x</div>") == ["-", "-", "-", "-", "-", "x"])
+        #expect(sources("<ul><li>x</ul>")[3] == "<ul><li>x</ul>")
+    }
+
+    @Test func `what the end of the input breaks off has no source`() {
+        for text in ["<", "&amp", "</", "<!--a", "<!--a>", "<!--", "</ a", "<?a"] {
+            #expect(sources("<i>" + text).last == "-", "\(text)")
+        }
+        #expect(sources("<i>a").last == "a")
+        #expect(sources("<i><!--a-->").last == "<!--a-->")
+    }
+
+    @Test func `an attribute without a value is told from one with an empty value`() throws {
+        guard case .element(let element) = try #require(page("<body a b=''>").nodes.last).content else { return }
+        #expect(element.attributes.map(\.value) == [nil, ""])
     }
 }

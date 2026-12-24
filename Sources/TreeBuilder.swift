@@ -153,15 +153,6 @@ public class TreeBuilder {
         return doc
     }
     
-    @inline(__always)
-    func registerPendingAttributes(_ element: Element) {
-        guard !tracksSourceRanges else { return }
-        if let attributes = element.attributes,
-           attributes.pendingAttributesCount > 0 {
-            pendingAttributeElements.append(element)
-        }
-    }
-    
     func prepareTokeniserForRead() {}
 
     public func runParser() throws {
@@ -239,10 +230,14 @@ public class TreeBuilder {
 
     func ensureCanOpenElement() throws {
         guard parsedOpenElementCount() < Self.maximumOpenElementCount else {
-            throw Exception.Error(
-                type: .IllegalArgumentException,
-                Message: "HTML/XML parser cannot open more than \(Self.maximumOpenElementCount) elements"
-            )
+            throw Self.tooDeep()
         }
+    }
+
+    static func tooDeep() -> Exception {
+        Exception.Error(
+            type: .IllegalArgumentException,
+            Message: "HTML/XML parser cannot open more than \(maximumOpenElementCount) elements"
+        )
     }
 }

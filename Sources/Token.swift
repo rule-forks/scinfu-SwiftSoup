@@ -92,11 +92,6 @@ open class Token {
         }
         
         @inline(__always)
-        func getPublicIdentifier() -> [UInt8] {
-            return Array(publicIdentifier.buffer)
-        }
-
-        @inline(__always)
         func getPublicIdentifierSlice() -> ByteSlice {
             return publicIdentifier.asByteSlice()
         }
@@ -665,16 +660,6 @@ open class Token {
 
 
         @inline(__always)
-        func attributesAreNormalized() -> Bool {
-            return _attributesAreNormalized
-        }
-
-        @inline(__always)
-        func hasUppercaseAttributeNames() -> Bool {
-            return _hasUppercaseAttributeNames
-        }
-        
-        @inline(__always)
         func isSelfClosing() -> Bool {
             return _selfClosing
         }
@@ -740,17 +725,6 @@ open class Token {
         @inline(__always)
         func appendTagName(_ append: UnicodeScalar) {
             appendTagName(ByteSlice.fromArray(Array(append.utf8)))
-        }
-
-        @inline(__always)
-        func appendTagNameByte(_ byte: UInt8) {
-            tagId = .none
-            ensureTagName()
-            _tagName!.append(byte)
-            if !_tagNameHasUppercase, byte >= 65 && byte <= 90 {
-                _tagNameHasUppercase = true
-            }
-            _normalName = nil
         }
 
         @inline(__always)
@@ -1406,11 +1380,6 @@ open class Token {
     }
     
     @inline(__always)
-    func isDoctype() -> Bool {
-        return type == TokenType.Doctype
-    }
-    
-    @inline(__always)
     func asDoctype() -> Doctype {
         return self as! Doctype
     }
@@ -1436,18 +1405,8 @@ open class Token {
     }
     
     @inline(__always)
-    func isComment() -> Bool {
-        return type == TokenType.Comment
-    }
-    
-    @inline(__always)
     func asComment() -> Comment {
         return self as! Comment
-    }
-    
-    @inline(__always)
-    func isCharacter() -> Bool {
-        return type == TokenType.Char
     }
     
     @inline(__always)

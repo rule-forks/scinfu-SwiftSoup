@@ -240,18 +240,6 @@ public struct ParsingStrings: Hashable, Equatable, Sendable {
     }
 
     @inline(__always)
-    internal func containsTagId(_ tagId: Token.Tag.TagId) -> Bool {
-        let raw = Int(tagId.rawValue)
-        if raw < 64 {
-            return (tagIdMaskLo & (1 << UInt64(raw))) != 0
-        }
-        if raw < 128 {
-            return (tagIdMaskHi & (1 << UInt64(raw - 64))) != 0
-        }
-        return false
-    }
-    
-    @inline(__always)
     public func contains(_ scalar: UnicodeScalar) -> Bool {
         // Fast path for ASCII
         if scalar.value < UInt32(TokeniserStateVars.asciiUpperLimitByte) {

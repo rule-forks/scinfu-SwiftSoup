@@ -343,11 +343,6 @@ open class Tag: Hashable, @unchecked Sendable {
         return tag === tagBr
     }
 
-    @inline(__always)
-    internal static func isScriptOrStyle(_ tag: Tag) -> Bool {
-        return tag === tagScript || tag === tagStyle
-    }
-
 
     internal static func valueOf(_ tagName: [UInt8], _ settings: ParseSettings, isSelfClosing: Bool) throws -> Tag {
         if let tag = Self.knownTags[tagName] {

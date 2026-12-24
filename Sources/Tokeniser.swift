@@ -138,8 +138,7 @@ final class Tokeniser {
     private var pendingCharRange: SourceRange? = nil
     private var pendingTagStartPos: Int? = nil
     private let charsBuilder: StringBuilder = StringBuilder(256) // buffers characters to output as one token, if more than one emit per read
-    let dataBuffer: StringBuilder = StringBuilder(4 * 1024) // buffers data looking for </script>
-    
+
     var tagPending: Token.Tag = Token.Tag() // tag we are building up
     let startPending: Token.StartTag  = Token.StartTag()
     let endPending: Token.EndTag  = Token.EndTag()
@@ -147,11 +146,6 @@ final class Tokeniser {
     let doctypePending: Token.Doctype  = Token.Doctype() // doctype building up
     let commentPending: Token.Comment  = Token.Comment() // comment building up
     private let eofToken: Token.EOF = Token.EOF()
-    private var lastStartTag: [UInt8]?  // the last start tag emitted, to test appropriate end tag
-    private var lastStartTagId: Token.Tag.TagId = .none
-    private var rcdataEndTagLookaheadValid: Bool = false
-    private var rcdataEndTagLookaheadScannedFrom: Int = 0
-    private var rcdataEndTagLookaheadPos: Int? = nil
     private var selfClosingFlagAcknowledged: Bool = true
     private let lowercaseAttributeNames: Bool
     private let attributesNormalizedByDefault: Bool
@@ -342,14 +336,6 @@ final class Tokeniser {
             if startTag.tagId == .none {
                 _ = startTag.normalNameSlice()
             }
-            if startTag.tagId != .none {
-                lastStartTagId = startTag.tagId
-                lastStartTag = nil
-            } else {
-                lastStartTagId = .none
-                lastStartTag = try startTag.name()
-            }
-            rcdataEndTagLookaheadValid = false
             if (startTag._selfClosing) {
                 selfClosingFlagAcknowledged = false
             }
@@ -1000,68 +986,6 @@ final class Tokeniser {
         try emit(doctypePending)
     }
     
-    func createTempBuffer() {
-        Token.reset(dataBuffer)
-    }
-    
-    func isAppropriateEndTagToken()throws->Bool {
-        if lastStartTagId != .none {
-            if tagPending.tagId == .none, let nameSlice = tagPending.normalNameSlice() {
-                tagPending.setTagIdFromSlice(nameSlice)
-            }
-            if tagPending.tagId != .none {
-                return tagPending.tagId == lastStartTagId
-            }
-            if let lastName = Token.Tag.tagIdName(lastStartTagId) {
-                if let slice = tagPending.tagNameSlice() {
-                    return Tokeniser.equalsIgnoreCase(slice, lastName)
-                }
-                let s = try tagPending.name()
-                return s.equalsIgnoreCase(string: lastName)
-            }
-            return false
-        }
-        if let lastStartTag {
-            if let slice = tagPending.tagNameSlice() {
-                return Tokeniser.equalsIgnoreCase(slice, lastStartTag)
-            }
-            let s = try tagPending.name()
-            return s.equalsIgnoreCase(string: lastStartTag)
-        }
-        return false
-    }
-    
-    func appropriateEndTagName() -> [UInt8]? {
-        if lastStartTagId != .none {
-            return Token.Tag.tagIdName(lastStartTagId)
-        }
-        if (lastStartTag == nil) {
-            return nil
-        }
-        return lastStartTag
-    }
-
-    /// Cached forward scan for `</<endTagName>` inside RCDATA so repeated `<a`
-    /// sequences do not rescan the rest of the document in O(N^2).
-    @inline(__always)
-    func hasAppropriateEndTagAhead(_ endTagName: [UInt8]) -> Bool {
-        let currentPos = reader.pos
-        if rcdataEndTagLookaheadValid {
-            if let cachedPos = rcdataEndTagLookaheadPos {
-                if cachedPos >= currentPos && currentPos >= rcdataEndTagLookaheadScannedFrom {
-                    return true
-                }
-            } else if currentPos >= rcdataEndTagLookaheadScannedFrom {
-                return false
-            }
-        }
-        let matchPos = reader.firstIndexAsciiCaseInsensitive(prefix: UTF8Arrays.endTagStart, suffix: endTagName)
-        rcdataEndTagLookaheadValid = true
-        rcdataEndTagLookaheadScannedFrom = currentPos
-        rcdataEndTagLookaheadPos = matchPos
-        return matchPos != nil
-    }
-
     @inline(__always)
     private static func equalsIgnoreCase(_ lhs: ByteSlice, _ rhs: [UInt8]) -> Bool {
         if lhs.count != rhs.count {
