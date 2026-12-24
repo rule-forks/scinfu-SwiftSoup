@@ -5,7 +5,7 @@
 //  Created by Nabil Chatbi on 29/09/16.
 //
 
-import Foundation
+public import Foundation
 
 extension Element {
     // Programmatic form elements need not be FormElement instances.

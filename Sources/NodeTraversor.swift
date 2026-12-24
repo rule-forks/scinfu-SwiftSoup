@@ -8,13 +8,13 @@
 import Foundation
 
 open class NodeTraversor {
-    private let visitor: NodeVisitor
+    private let visitor: any NodeVisitor
 
     /**
      Create a new traversor.
      - parameter visitor: a class implementing the ``NodeVisitor`` interface, to be called when visiting each node.
      */
-    public init(_ visitor: NodeVisitor) {
+    public init(_ visitor: any NodeVisitor) {
         self.visitor = visitor
     }
 

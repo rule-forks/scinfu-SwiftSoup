@@ -290,13 +290,13 @@ case .parseClosureBasedLargeNoCopy:
     let loops = max(1, options.iterations / 100)
     for _ in 0..<options.repeatCount {
         for _ in 0..<loops {
-            _ = try SwiftSoup.parse(withBytes: { parse in
-                return try data.withUnsafeBytes { raw -> Document in
-                    let buf = raw.bindMemory(to: UInt8.self)
+                _ = try unsafe SwiftSoup.parse(withBytes: { parse in
+                    return try unsafe data.withUnsafeBytes { raw -> Document in
+                        let buf = unsafe raw.bindMemory(to: UInt8.self)
                     guard let base = buf.baseAddress else {
-                        return try parse(UnsafeBufferPointer(start: nil, count: 0))
+                            return try unsafe parse(UnsafeBufferPointer(start: nil, count: 0))
                     }
-                    return try parse(UnsafeBufferPointer(start: base, count: buf.count))
+                        return try unsafe parse(UnsafeBufferPointer(start: base, count: buf.count))
                 }
             })
         }
@@ -332,7 +332,7 @@ case .consumeToAnySingleByte:
     let reader = CharacterReader(input)
     for _ in 0..<options.repeatCount {
         for _ in 0..<options.iterations {
-            reader.pos = reader.input.startIndex
+                reader.pos = unsafe reader.input.startIndex
             _ = reader.consumeToAny(chars)
         }
     }

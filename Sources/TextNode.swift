@@ -5,7 +5,7 @@
 //  Created by Nabil Chatbi on 29/09/16.
 //
 
-import Foundation
+public import Foundation
 #if canImport(Darwin)
 import Darwin
 #elseif canImport(Glibc)
@@ -341,13 +341,13 @@ open class TextNode: Node {
                         }
                     }
                 }
-                let hasSpecial = slice.withUnsafeBufferPointer { buf -> Bool in
+                let hasSpecial = unsafe slice.withUnsafeBufferPointer { buf -> Bool in
                     guard let base = buf.baseAddress else { return false }
                     let count = buf.count
-                    if memchr(base, Int32(TokeniserStateVars.ampersandByte), count) != nil { return true }
-                    if memchr(base, Int32(TokeniserStateVars.lessThanByte), count) != nil { return true }
-                    if memchr(base, Int32(TokeniserStateVars.greaterThanByte), count) != nil { return true }
-                    if Entities.containsNonBreakingSpace(buf) { return true }
+                    if unsafe memchr(base, Int32(TokeniserStateVars.ampersandByte), count) != nil { return true }
+                    if unsafe memchr(base, Int32(TokeniserStateVars.lessThanByte), count) != nil { return true }
+                    if unsafe memchr(base, Int32(TokeniserStateVars.greaterThanByte), count) != nil { return true }
+                    if unsafe Entities.containsNonBreakingSpace(buf) { return true }
                     return false
                 }
                 if !hasSpecial {

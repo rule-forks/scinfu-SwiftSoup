@@ -138,7 +138,7 @@ class HtmlTreeBuilder: TreeBuilder {
 
     override func initialiseParse(_ input: UnsafeBufferPointer<UInt8>, owner: AnyObject?, _ baseUri: [UInt8], _ errors: ParseErrorList, _ settings: ParseSettings) {
         resetParseState()
-        super.initialiseParse(input, owner: owner, baseUri, errors, settings)
+        unsafe super.initialiseParse(input, owner: owner, baseUri, errors, settings)
         allowsIncrementalScopeTracking = type(of: settings) == ParseSettings.self
         resetStackTracking()
     }
@@ -657,7 +657,7 @@ class HtmlTreeBuilder: TreeBuilder {
         if tracksSourceRanges, let range = characterToken.sourceRange {
             node.setSourceRange(range, complete: true)
         }
-        if let current, !fosterInserts, isBulkBuilding, node._parentNode == nil && node._detachedParentNode == nil {
+        if let current, !fosterInserts, isBulkBuilding, unsafe node._parentNode == nil && node._detachedParentNode == nil {
             if !tracksSourceRanges,
                let textNode = node as? TextNode,
                let lastText = current.childNodes.last as? TextNode {
@@ -668,7 +668,7 @@ class HtmlTreeBuilder: TreeBuilder {
             current.childNodes.append(node)
             node.setParentNodeBulk(current)
             node.setSiblingIndex(current.childNodes.count - 1)
-        } else if fragmentParsing, !fosterInserts, let current, node._parentNode == nil && node._detachedParentNode == nil {
+        } else if fragmentParsing, !fosterInserts, let current, unsafe node._parentNode == nil && node._detachedParentNode == nil {
             appendFragmentNode(node, to: current)
         } else {
             try current?.appendChild(node) // doesn't use insertNode, because we don't foster these; and will always have a stack.
@@ -687,11 +687,11 @@ class HtmlTreeBuilder: TreeBuilder {
             if tracksSourceRanges, hasCompletedOpenElement {
                 clearCompletedSourceRanges(from: current)
             }
-            if isBulkBuilding, node._parentNode == nil && node._detachedParentNode == nil {
+            if isBulkBuilding, unsafe node._parentNode == nil && node._detachedParentNode == nil {
                 node.setParentNodeBulk(current)
                 current.childNodes.append(node)
                 node.setSiblingIndex(current.childNodes.count - 1)
-            } else if fragmentParsing, node._parentNode == nil && node._detachedParentNode == nil {
+            } else if fragmentParsing, unsafe node._parentNode == nil && node._detachedParentNode == nil {
                 appendFragmentNode(node, to: current)
             } else {
                 try current.appendChild(node)

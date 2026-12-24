@@ -91,12 +91,12 @@ public class TreeBuilder {
         doc.fragmentParseSettings = settings
         tracksSourceRanges = settings.tracksSourceRanges()
         if tracksSourceRanges {
-            let copied = Array(input)
+            let copied = unsafe Array(input)
             doc.sourceBuffer = SourceBuffer(copied, parsedAsXml: self is XmlTreeBuilder)
             reader = CharacterReader(copied)
         } else {
             doc.sourceBuffer = nil
-            reader = CharacterReader(input, owner: owner)
+            reader = unsafe CharacterReader(input, owner: owner)
         }
         doc.parsedAsXml = false
         self.settings = settings
@@ -141,7 +141,7 @@ public class TreeBuilder {
             pendingAttributeElements.removeAll(keepingCapacity: true)
         }
 
-        initialiseParse(input, owner: owner, baseUri, errors, settings)
+        unsafe initialiseParse(input, owner: owner, baseUri, errors, settings)
         // Skip the stream signature without shifting offsets in the original source.
         reader.matchConsume([0xEF, 0xBB, 0xBF])
         try runParser()

@@ -63,7 +63,7 @@ public extension QueryParser {
 
         /// Actual cache implementation.
         private let cache: LRUCache<SelectorQueryKey, Evaluator>
-        private let cacheLock = Mutex()
+        private let cacheLock = NSLock()
 
         /// Initialize using an explicit limit.
         public init (limit: CacheLimit) {

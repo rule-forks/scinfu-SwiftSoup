@@ -1,4 +1,5 @@
 import Foundation
+internal import SwiftSoupAdapter
 
 extension HtmlTreeBuilder {
     func isHTMLIntegrationPoint(_ element: Element) -> Bool {
@@ -41,24 +42,18 @@ extension HtmlTreeBuilder {
             try ensureCanOpenElement()
         }
         start.ensureAttributes()
-        var name = String(decoding: start.normalName() ?? [], as: UTF8.self)
-        if namespace == .svg { name = Self.svgNames[name] ?? name }
+        let vocabulary: Standard.Vocabulary = namespace == .svg ? .svg : .mathml
+        let name = Standard.element(String(decoding: start.normalName() ?? [], as: UTF8.self), in: vocabulary)
         let tag = try Tag.valueOf(name, ParseSettings.preserveCase)
         let element = Element(tag, baseUri, start._attributes ?? Attributes())
         element.elementNamespace = namespace
-        if namespace == .svg, let attributes = element.getAttributes() {
-            for attribute in attributes.asList() {
-                let key = attribute.getKey()
-                if let corrected = Self.svgAttributes[key] {
-                    let value = attribute.getValue()
-                    try element.removeAttr(key)
-                    try element.attr(corrected, value)
-                }
-            }
-        } else if namespace == .mathml, element.hasAttr("definitionurl") {
-            let value = try element.attr("definitionurl")
-            try element.removeAttr("definitionurl")
-            try element.attr("definitionURL", value)
+        for attribute in element.getAttributes()?.asList() ?? [] {
+            let key = attribute.getKey()
+            let corrected = Standard.attribute(key, in: vocabulary)
+            guard corrected != key else { continue }
+            let value = attribute.getValue()
+            try element.removeAttr(key)
+            try element.attr(corrected, value)
         }
         if let range = start.sourceRange { element.setSourceRange(range, complete: start.isSelfClosing()) }
         try insertNode(element)
@@ -120,8 +115,4 @@ extension HtmlTreeBuilder {
     }
 
     private static let foreignBreakouts: Set<String> = ["b", "big", "blockquote", "body", "br", "center", "code", "dd", "div", "dl", "dt", "em", "embed", "h1", "h2", "h3", "h4", "h5", "h6", "head", "hr", "i", "img", "li", "listing", "menu", "meta", "nobr", "ol", "p", "pre", "ruby", "s", "small", "span", "strong", "strike", "sub", "sup", "table", "tt", "u", "ul", "var"]
-
-    private static let svgNames: [String: String] = Dictionary(uniqueKeysWithValues: ["altGlyph", "altGlyphDef", "altGlyphItem", "animateColor", "animateMotion", "animateTransform", "clipPath", "feBlend", "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix", "feDiffuseLighting", "feDisplacementMap", "feDistantLight", "feDropShadow", "feFlood", "feFuncA", "feFuncB", "feFuncG", "feFuncR", "feGaussianBlur", "feImage", "feMerge", "feMergeNode", "feMorphology", "feOffset", "fePointLight", "feSpecularLighting", "feSpotLight", "feTile", "feTurbulence", "foreignObject", "glyphRef", "linearGradient", "radialGradient", "textPath"].map { ($0.lowercased(), $0) })
-
-    private static let svgAttributes: [String: String] = Dictionary(uniqueKeysWithValues: ["attributeName", "attributeType", "baseFrequency", "baseProfile", "calcMode", "clipPathUnits", "diffuseConstant", "edgeMode", "filterUnits", "glyphRef", "gradientTransform", "gradientUnits", "kernelMatrix", "kernelUnitLength", "keyPoints", "keySplines", "keyTimes", "lengthAdjust", "limitingConeAngle", "markerHeight", "markerUnits", "markerWidth", "maskContentUnits", "maskUnits", "numOctaves", "pathLength", "patternContentUnits", "patternTransform", "patternUnits", "pointsAtX", "pointsAtY", "pointsAtZ", "preserveAlpha", "preserveAspectRatio", "primitiveUnits", "refX", "refY", "repeatCount", "repeatDur", "requiredExtensions", "requiredFeatures", "specularConstant", "specularExponent", "spreadMethod", "startOffset", "stdDeviation", "stitchTiles", "surfaceScale", "systemLanguage", "tableValues", "targetX", "targetY", "textLength", "viewBox", "viewTarget", "xChannelSelector", "yChannelSelector", "zoomAndPan"].map { ($0.lowercased(), $0) })
 }

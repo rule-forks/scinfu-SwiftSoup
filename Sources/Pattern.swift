@@ -5,12 +5,12 @@
 //  Created by Nabil Chatbi on 08/10/16.
 //
 
-import Foundation
+public import Foundation
 
 public struct Pattern: Sendable {
     public static let CASE_INSENSITIVE: Int = 0x02
     let pattern: String
-    private let compiled: Result<NSRegularExpression, Error>
+    private let compiled: Result<NSRegularExpression, any Error>
 
     init(_ pattern: String, options: NSRegularExpression.Options = []) {
         self.pattern = pattern

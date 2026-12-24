@@ -5,7 +5,7 @@
 //  Created by Nabil Chatbi on 29/09/16.
 //
 
-import Foundation
+public import Foundation
 
 @usableFromInline
 internal final class SourceBuffer {
@@ -46,7 +46,7 @@ open class Document: Element {
     @usableFromInline
     internal var dirtySourceRoots: [ObjectIdentifier: Weak<Node>] = [:]
     private var dirtySourceRootsCleanupThreshold: Int = 64
-    private let shellCacheLock = Mutex()
+    private let shellCacheLock = NSLock()
     private weak var cachedHeadElement: Element? = nil
     private var isHeadCacheValid: Bool = false
     private weak var cachedBodyElement: Element? = nil

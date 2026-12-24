@@ -5,7 +5,7 @@
 //  Created by Nabil Chatbi on 29/09/16.
 //
 
-import Foundation
+public import Foundation
 
 /**
  An XML Declaration.

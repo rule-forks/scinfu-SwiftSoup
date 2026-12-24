@@ -9,7 +9,7 @@ open class StringBuilder {
     
     /// Number of bytes currently used in buffer
     private var size: Int = 0
-    private static let poolLock = Mutex()
+    private static let poolLock = NSLock()
     @usableFromInline
     nonisolated(unsafe) static var pool: [StringBuilder] = []
     private static let poolLimit: Int = 16
@@ -70,7 +70,7 @@ open class StringBuilder {
     @inline(__always)
     static func acquire(_ capacity: Int = 0) -> StringBuilder {
         poolLock.lock()
-        if let builder = pool.popLast() {
+        if let builder = unsafe pool.popLast() {
             poolLock.unlock()
             builder.clear()
             if capacity > builder.internalBuffer.capacity {
@@ -91,8 +91,8 @@ open class StringBuilder {
             builder.internalBuffer.reserveCapacity(1024)
         }
         poolLock.lock()
-        if pool.count < poolLimit {
-            pool.append(builder)
+        if unsafe pool.count < poolLimit {
+            unsafe pool.append(builder)
         }
         poolLock.unlock()
     }
@@ -177,7 +177,7 @@ open class StringBuilder {
         if newSize <= internalBuffer.count {
             internalBuffer.withUnsafeMutableBufferPointer { dst in
                 guard let base = dst.baseAddress else { return }
-                base.advanced(by: size).initialize(repeating: TokeniserStateVars.spaceByte, count: count)
+                unsafe base.advanced(by: size).initialize(repeating: TokeniserStateVars.spaceByte, count: count)
             }
             size = newSize
             return
@@ -187,7 +187,7 @@ open class StringBuilder {
             if fillCount > 0 {
                 internalBuffer.withUnsafeMutableBufferPointer { dst in
                     guard let base = dst.baseAddress else { return }
-                    base.advanced(by: size).initialize(repeating: TokeniserStateVars.spaceByte, count: fillCount)
+                    unsafe base.advanced(by: size).initialize(repeating: TokeniserStateVars.spaceByte, count: fillCount)
                 }
             }
         }
@@ -411,7 +411,7 @@ open class StringBuilder {
                 internalBuffer.withUnsafeMutableBufferPointer { dst in
                     bytes.withUnsafeBufferPointer { src in
                         guard let dstBase = dst.baseAddress, let srcBase = src.baseAddress else { return }
-                        dstBase.advanced(by: size).update(from: srcBase, count: firstCount)
+                        unsafe dstBase.advanced(by: size).update(from: srcBase, count: firstCount)
                     }
                 }
                 if count > available {
@@ -441,7 +441,7 @@ open class StringBuilder {
             let newSize = size + count
             if size == internalBuffer.count {
                 if let base = buffer.baseAddress {
-                    internalBuffer.append(contentsOf: UnsafeBufferPointer(start: base, count: count))
+                        unsafe internalBuffer.append(contentsOf: UnsafeBufferPointer(start: base, count: count))
                 }
                 size = newSize
                 return true
@@ -451,10 +451,10 @@ open class StringBuilder {
                 let firstCount = min(count, available)
                 internalBuffer.withUnsafeMutableBufferPointer { dst in
                     guard let dstBase = dst.baseAddress, let srcBase = buffer.baseAddress else { return }
-                    dstBase.advanced(by: size).update(from: srcBase, count: firstCount)
+                        unsafe dstBase.advanced(by: size).update(from: srcBase, count: firstCount)
                 }
                 if count > available {
-                    internalBuffer.append(contentsOf: buffer[available...])
+                        unsafe internalBuffer.append(contentsOf: buffer[available...])
                 }
                 size = newSize
                 return true
@@ -487,7 +487,7 @@ open class StringBuilder {
             if size == internalBuffer.count {
                 bytes.withUnsafeBufferPointer { src in
                     guard let base = src.baseAddress else { return }
-                    internalBuffer.append(contentsOf: UnsafeBufferPointer(start: base, count: count))
+                    unsafe internalBuffer.append(contentsOf: UnsafeBufferPointer(start: base, count: count))
                 }
                 size = newSize
                 return
@@ -498,13 +498,13 @@ open class StringBuilder {
                 internalBuffer.withUnsafeMutableBufferPointer { dst in
                     bytes.withUnsafeBufferPointer { src in
                         guard let dstBase = dst.baseAddress, let srcBase = src.baseAddress else { return }
-                        dstBase.advanced(by: size).update(from: srcBase, count: firstCount)
+                        unsafe dstBase.advanced(by: size).update(from: srcBase, count: firstCount)
                     }
                 }
                 if count > available {
                     bytes.withUnsafeBufferPointer { src in
                         guard let srcBase = src.baseAddress else { return }
-                        internalBuffer.append(
+                        unsafe internalBuffer.append(
                             contentsOf: UnsafeBufferPointer(
                                 start: srcBase.advanced(by: available),
                                 count: count - available
@@ -535,9 +535,9 @@ open class StringBuilder {
             if count == 0 { return }
             let newSize = size + count
             if size == internalBuffer.count {
-                bytes.withUnsafeBufferPointer { src in
+                unsafe bytes.withUnsafeBufferPointer { src in
                     guard let base = src.baseAddress else { return }
-                    internalBuffer.append(contentsOf: UnsafeBufferPointer(start: base, count: count))
+                    unsafe internalBuffer.append(contentsOf: UnsafeBufferPointer(start: base, count: count))
                 }
                 size = newSize
                 return
@@ -546,15 +546,15 @@ open class StringBuilder {
             if available > 0 {
                 let firstCount = min(count, available)
                 internalBuffer.withUnsafeMutableBufferPointer { dst in
-                    bytes.withUnsafeBufferPointer { src in
+                    unsafe bytes.withUnsafeBufferPointer { src in
                         guard let dstBase = dst.baseAddress, let srcBase = src.baseAddress else { return }
-                        dstBase.advanced(by: size).update(from: srcBase, count: firstCount)
+                        unsafe dstBase.advanced(by: size).update(from: srcBase, count: firstCount)
                     }
                 }
                 if count > available {
-                    bytes.withUnsafeBufferPointer { src in
+                    unsafe bytes.withUnsafeBufferPointer { src in
                         guard let srcBase = src.baseAddress else { return }
-                        internalBuffer.append(
+                        unsafe internalBuffer.append(
                             contentsOf: UnsafeBufferPointer(
                                 start: srcBase.advanced(by: available),
                                 count: count - available
@@ -583,7 +583,7 @@ open class StringBuilder {
         if count == 0 { return }
         let newSize = size + count
         if size == internalBuffer.count {
-            internalBuffer.append(contentsOf: UnsafeBufferPointer(start: basePtr, count: count))
+            unsafe internalBuffer.append(contentsOf: UnsafeBufferPointer(start: basePtr, count: count))
             size = newSize
             return
         }
@@ -592,10 +592,10 @@ open class StringBuilder {
             let firstCount = min(count, available)
             internalBuffer.withUnsafeMutableBufferPointer { dst in
                 guard let dstBase = dst.baseAddress else { return }
-                dstBase.advanced(by: size).update(from: basePtr, count: firstCount)
+                unsafe dstBase.advanced(by: size).update(from: basePtr, count: firstCount)
             }
             if count > available {
-                internalBuffer.append(
+                unsafe internalBuffer.append(
                     contentsOf: UnsafeBufferPointer(
                         start: basePtr.advanced(by: firstCount),
                         count: count - firstCount
@@ -605,7 +605,7 @@ open class StringBuilder {
             size = newSize
             return
         }
-        internalBuffer.append(contentsOf: UnsafeBufferPointer(start: basePtr, count: count))
+        unsafe internalBuffer.append(contentsOf: UnsafeBufferPointer(start: basePtr, count: count))
         size = newSize
     }
 }

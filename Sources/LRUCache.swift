@@ -104,8 +104,8 @@ internal final class LRUCache<Key: Hashable & Sendable, Value>: @unchecked Senda
     func removeAll() {
         atomic {
             values.removeAll()
-            head = nil
-            tail = nil
+            unsafe head = nil
+            unsafe tail = nil
         }
     }
 }
@@ -132,28 +132,28 @@ private extension LRUCache {
     }
 
     func remove(_ container: Container) {
-        if head === container {
-            head = container.next
+        if unsafe head === container {
+            unsafe head = unsafe container.next
         }
-        if tail === container {
-            tail = container.prev
+        if unsafe tail === container {
+            unsafe tail = unsafe container.prev
         }
-        container.next?.prev = container.prev
-        container.prev?.next = container.next
-        container.next = nil
+        unsafe container.next?.prev = unsafe container.prev
+        unsafe container.prev?.next = unsafe container.next
+        unsafe container.next = nil
     }
 
     func append(_ container: Container) {
-        if head == nil {
-            head = container
+        if unsafe head == nil {
+            unsafe head = container
         }
-        container.prev = tail
-        tail?.next = container
-        tail = container
+        unsafe container.prev = unsafe tail
+        unsafe tail?.next = container
+        unsafe tail = container
     }
 
     func clean() {
-        while values.count > _countLimit, let container = head {
+        while values.count > _countLimit, let container = unsafe head {
             remove(container)
             values.removeValue(forKey: container.key)
         }

@@ -5,7 +5,7 @@
 //  Created by Nabil Chatbi on 29/09/16.
 //
 
-import Foundation
+public import Foundation
 
 /**
  A data node, for contents of style, script tags etc, where contents should not show in text().

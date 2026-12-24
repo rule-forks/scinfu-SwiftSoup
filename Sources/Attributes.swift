@@ -5,7 +5,7 @@
 //  Created by Nabil Chatbi on 29/09/16.
 //
 
-import Foundation
+public import Foundation
 
 /**
  The attributes of an Element.
@@ -54,16 +54,16 @@ open class Attributes: NSCopying {
         @usableFromInline
         func canonicalNameMask() -> UInt64? {
             func mask(_ bytes: UnsafeBufferPointer<UInt8>) -> UInt64? {
-                guard let first = bytes.first, let last = bytes.last else { return nil }
+                guard let first = unsafe bytes.first, let last = unsafe bytes.last else { return nil }
                 func whitespace(_ byte: UInt8) -> Bool { byte == 32 || (byte >= 9 && byte <= 13) }
                 guard !whitespace(first), !whitespace(last) else { return nil }
-                let previous = bytes.count > 1 ? bytes[bytes.count - 2] : first
+                let previous = unsafe bytes.count > 1 ? bytes[bytes.count - 2] : first
                 let signature = (UInt64(first) &* 31) ^ (UInt64(last) &* 17) ^
                     (UInt64(previous) &* 7) ^ (UInt64(bytes.count) &* 13)
                 return UInt64(1) << (signature & 63)
             }
             if let nameBytes { return nameBytes.withUnsafeBufferPointer(mask) }
-            if let nameSlice { return nameSlice.withUnsafeBytes(mask) }
+            if let nameSlice { return unsafe nameSlice.withUnsafeBytes(mask) }
             return nil
         }
 
@@ -163,7 +163,7 @@ open class Attributes: NSCopying {
 
     // Retain the existing single-owner fast path for targeted internal invalidation.
     @usableFromInline
-    var ownerElement: SwiftSoup.Element? { ownerNode as? SwiftSoup.Element }
+    var ownerElement: SwiftSoup.Element? { unsafe ownerNode as? SwiftSoup.Element }
     
     public init() {
         attributes.reserveCapacity(16)
@@ -1012,19 +1012,19 @@ open class Attributes: NSCopying {
         // hash set; small parser batches avoid its allocation and name wrapping.
         if pending.count <= 32 {
             let canonical = withUnsafeTemporaryAllocation(of: UInt64.self, capacity: 32) { masks in
-                masks.initialize(repeating: 0)
-                defer { masks.deinitialize() }
+                unsafe masks.initialize(repeating: 0)
+                defer { unsafe masks.deinitialize() }
                 var seen: UInt64 = 0
                 for index in pending.indices {
                     let attr = pending[index]
                     guard let mask = attr.canonicalNameMask() else { return false }
                     if seen & mask != 0 {
                         // Scan cheap stored masks, not whole PendingAttribute values.
-                        for previous in 0..<index where masks[previous] == mask {
+                        for previous in 0..<index where unsafe masks[previous] == mask {
                             if attr.hasSameName(as: pending[previous]) { return false }
                         }
                     }
-                    masks[index] = mask
+                    unsafe masks[index] = mask
                     seen |= mask
                 }
                 return true
@@ -1602,8 +1602,8 @@ open class Attributes: NSCopying {
 
     @inline(__always)
     internal static func containsAsciiUppercase(_ key: ByteSlice) -> Bool {
-        return key.withUnsafeBytes { bytes in
-            bytes.contains { $0 >= 65 && $0 <= 90 }
+        return unsafe key.withUnsafeBytes { bytes in
+            unsafe bytes.contains { $0 >= 65 && $0 <= 90 }
         }
     }
     

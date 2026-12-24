@@ -332,7 +332,7 @@ open class Evaluator: @unchecked Sendable {
                       candidate[valueBytes.count] == 0x2D else { return false }
                 return StringUtil.hasPrefixLowercaseAscii(candidate, valueBytes)
             }
-            let lower = candidate.withUnsafeBytes { String(decoding: $0, as: UTF8.self) }.lowercased()
+            let lower = unsafe candidate.withUnsafeBytes { unsafe String(decoding: $0, as: UTF8.self) }.lowercased()
             return dashMatchesLowercased(lower)
         }
 
@@ -381,7 +381,7 @@ open class Evaluator: @unchecked Sendable {
                    StringUtil.isAscii(valueBytes) {
                     return StringUtil.hasPrefixLowercaseAscii(slice, valueBytes)
                 }
-                let string = slice.withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                let string = unsafe slice.withUnsafeBytes { unsafe String(decoding: $0, as: UTF8.self) }
                 return string.lowercased().hasPrefix(value)
             }
             if !Element.isAbsAttributeKey(keyBytes) {
@@ -419,7 +419,7 @@ open class Evaluator: @unchecked Sendable {
                    StringUtil.isAscii(valueBytes) {
                     return StringUtil.hasSuffixLowercaseAscii(slice, valueBytes)
                 }
-                let string = slice.withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                let string = unsafe slice.withUnsafeBytes { unsafe String(decoding: $0, as: UTF8.self) }
                 return string.lowercased().hasSuffix(value)
             }
             if !Element.isAbsAttributeKey(keyBytes) {
@@ -457,7 +457,7 @@ open class Evaluator: @unchecked Sendable {
                    StringUtil.isAscii(valueBytes) {
                     return StringUtil.containsLowercaseAscii(slice, valueBytes)
                 }
-                let string = slice.withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                let string = unsafe slice.withUnsafeBytes { unsafe String(decoding: $0, as: UTF8.self) }
                 return string.lowercased().contains(value)
             }
             if !Element.isAbsAttributeKey(keyBytes) {
@@ -495,7 +495,7 @@ open class Evaluator: @unchecked Sendable {
 
         public override func matches(_ root: Element, _ element: Element)throws->Bool {
             if let slice = element.attrSlice(keyBytes) {
-                let string = slice.withUnsafeBytes { String(decoding: $0, as: UTF8.self) }
+                let string = unsafe slice.withUnsafeBytes { unsafe String(decoding: $0, as: UTF8.self) }
                 return pattern.hasMatch(in: string)
             }
             if !Element.isAbsAttributeKey(keyBytes) {

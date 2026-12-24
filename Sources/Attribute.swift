@@ -256,7 +256,7 @@ open class Attribute {
             let len = buf.count
             var i = 0
             while i < len {
-                let b = base[i]
+                let b = unsafe base[i]
                 if encoderIsAscii && b >= Entities.asciiUpperLimitByte {
                     needsEscape = true
                     return
@@ -269,7 +269,7 @@ open class Attribute {
                     needsEscape = true
                     return
                 }
-                if b == StringUtil.utf8NBSPLead, i + 1 < len, base[i + 1] == StringUtil.utf8NBSPTrail {
+                if b == StringUtil.utf8NBSPLead, i + 1 < len, unsafe base[i + 1] == StringUtil.utf8NBSPTrail {
                     needsEscape = true
                     return
                 }
@@ -293,12 +293,12 @@ open class Attribute {
         let encoder = out.encoder()
         let encoderIsAscii = encoder == .ascii
         var needsEscape = false
-        value.withUnsafeBytes { buf in
+        unsafe value.withUnsafeBytes { buf in
             guard let base = buf.baseAddress else { return }
             let len = buf.count
             var i = 0
             while i < len {
-                let b = base[i]
+                let b = unsafe base[i]
                 if encoderIsAscii && b >= Entities.asciiUpperLimitByte {
                     needsEscape = true
                     return
@@ -311,7 +311,7 @@ open class Attribute {
                     needsEscape = true
                     return
                 }
-                if b == StringUtil.utf8NBSPLead, i + 1 < len, base[i + 1] == StringUtil.utf8NBSPTrail {
+                if b == StringUtil.utf8NBSPLead, i + 1 < len, unsafe base[i + 1] == StringUtil.utf8NBSPTrail {
                     needsEscape = true
                     return
                 }
@@ -491,6 +491,6 @@ extension Attribute: CustomStringConvertible {
 extension Attribute: CustomDebugStringConvertible {
     private static let space = " "
     public var debugDescription: String {
-        return "<\(String(describing: type(of: self))): \(Unmanaged.passUnretained(self).toOpaque()) \(self.description)>"
+        return unsafe "<\(String(describing: type(of: self))): \(Unmanaged.passUnretained(self).toOpaque()) \(self.description)>"
     }
 }

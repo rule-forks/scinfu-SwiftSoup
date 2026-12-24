@@ -5,7 +5,7 @@
 //  Created by Nabil Chatbi on 22/10/16.
 //
 
-import Foundation
+public import Foundation
 
 /**
  A comment node.

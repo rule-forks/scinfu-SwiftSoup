@@ -5,7 +5,7 @@
 //  Created by Nabil Chatbi on 20/10/16.
 //
 
-import Foundation
+public import Foundation
 
 /// A list of ``Element``s, with methods that act on every element in the list.
 ///
@@ -797,7 +797,7 @@ open class Elements: NSCopying {
 	 - returns: this, for chaining
 	*/
 	@discardableResult
-	open func traverse(_ nodeVisitor: NodeVisitor)throws->Elements {
+    open func traverse(_ nodeVisitor: any NodeVisitor) throws -> Elements {
 		let traversor: NodeTraversor = NodeTraversor(nodeVisitor)
 		for el: Element in this {
 			try traversor.traverse(el)

@@ -5,7 +5,7 @@
 //  Created by Nabil Chatbi on 29/09/16.
 //
 
-import Foundation
+public import Foundation
 
 /**
  Parses HTML into a ``Document``. Generally best to use one of the more convenient parse methods
@@ -116,12 +116,12 @@ public class Parser {
 
     public static func parse(_ html: UnsafeBufferPointer<UInt8>, _ baseUri: [UInt8]) throws -> Document {
         let treeBuilder = HtmlTreeBuilder()
-        return try treeBuilder.parse(html, owner: nil, baseUri, ParseErrorList.noTracking(), treeBuilder.defaultSettings())
+        return try unsafe treeBuilder.parse(html, owner: nil, baseUri, ParseErrorList.noTracking(), treeBuilder.defaultSettings())
     }
 
     public static func parse(_ html: UnsafeBufferPointer<UInt8>, owner: AnyObject, _ baseUri: [UInt8]) throws -> Document {
         let treeBuilder = HtmlTreeBuilder()
-        return try treeBuilder.parse(html, owner: owner, baseUri, ParseErrorList.noTracking(), treeBuilder.defaultSettings())
+        return try unsafe treeBuilder.parse(html, owner: owner, baseUri, ParseErrorList.noTracking(), treeBuilder.defaultSettings())
     }
     
     public static func parse(_ html: String, _ baseUri: String) throws -> Document {
@@ -139,26 +139,26 @@ public class Parser {
 
     public static func parse(_ baseUri: [UInt8],
                              withBytes provider: (_ parse: (UnsafeBufferPointer<UInt8>) throws -> Document) throws -> Document) rethrows -> Document {
-        return try provider { buffer in
-            return try Parser.parse(buffer, baseUri)
+        return try unsafe provider { buffer in
+            return try unsafe Parser.parse(buffer, baseUri)
         }
     }
 
     public static func parse(_ baseUri: [UInt8],
                              withBytesOwned provider: (_ parse: (UnsafeBufferPointer<UInt8>, AnyObject) throws -> Document) throws -> Document) rethrows -> Document {
-        return try provider { buffer, owner in
-            return try Parser.parse(buffer, owner: owner, baseUri)
+        return try unsafe provider { buffer, owner in
+            return try unsafe Parser.parse(buffer, owner: owner, baseUri)
         }
     }
 
     public static func parse(_ baseUri: String,
                              withBytes provider: (_ parse: (UnsafeBufferPointer<UInt8>) throws -> Document) throws -> Document) rethrows -> Document {
-        return try parse(baseUri.utf8Array, withBytes: provider)
+        return try unsafe parse(baseUri.utf8Array, withBytes: provider)
     }
 
     public static func parse(_ baseUri: String,
                              withBytesOwned provider: (_ parse: (UnsafeBufferPointer<UInt8>, AnyObject) throws -> Document) throws -> Document) rethrows -> Document {
-        return try parse(baseUri.utf8Array, withBytesOwned: provider)
+        return try unsafe parse(baseUri.utf8Array, withBytesOwned: provider)
     }
 
 	/**

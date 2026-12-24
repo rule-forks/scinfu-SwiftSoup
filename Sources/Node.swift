@@ -5,7 +5,7 @@
 //  Created by Nabil Chatbi on 29/09/16.
 //
 
-import Foundation
+public import Foundation
 
 fileprivate let childNodesDiffAlgorithmThreshold: Int = 10
 
@@ -68,11 +68,11 @@ open class Node: Equatable, Hashable {
     @usableFromInline
     var parentNode: Node? {
         @inline(__always)
-        get { _parentNode ?? _detachedParentNode }
+        get { unsafe _parentNode ?? _detachedParentNode }
         @inline(__always)
         set {
-            let oldValue = _parentNode ?? _detachedParentNode
-            _parentNode = nil
+            let oldValue = unsafe _parentNode ?? _detachedParentNode
+            unsafe _parentNode = nil
             _detachedParentNode = newValue
             guard let element = self as? Element, oldValue !== newValue else { return }
             if element.suppressQueryIndexDirty {
@@ -90,9 +90,9 @@ open class Node: Equatable, Hashable {
     @inline(__always)
     @usableFromInline
     internal func setOwnedParentNode(_ parent: Node) {
-        let oldValue = _parentNode ?? _detachedParentNode
+        let oldValue = unsafe _parentNode ?? _detachedParentNode
         _detachedParentNode = nil
-        _parentNode = parent
+        unsafe _parentNode = parent
         guard let element = self as? Element, oldValue !== parent else { return }
         if element.suppressQueryIndexDirty {
             return
@@ -111,14 +111,14 @@ open class Node: Equatable, Hashable {
     @usableFromInline
     internal func setParentNodeBulk(_ parent: Node) {
         _detachedParentNode = nil
-        _parentNode = parent
+        unsafe _parentNode = parent
     }
 
     @inline(__always)
     @usableFromInline
     internal func isInBulkBuild() -> Bool {
         var current: Node = self
-        while let parent = current._parentNode ?? current._detachedParentNode {
+        while let parent = unsafe current._parentNode ?? current._detachedParentNode {
             current = parent
         }
         return (current as? Document)?.isBulkBuilding == true
@@ -241,8 +241,8 @@ open class Node: Equatable, Hashable {
         var stack = childNodes
         childNodes.removeAll(keepingCapacity: false)
         for child in stack {
-            if child._parentNode === self {
-                child._parentNode = nil
+            if unsafe child._parentNode === self {
+                unsafe child._parentNode = nil
             }
         }
         while !stack.isEmpty {
@@ -252,8 +252,8 @@ open class Node: Equatable, Hashable {
                 (node as? Element)?.selectorResultCache = nil
                 if !node.childNodes.isEmpty {
                     for child in node.childNodes {
-                        if child._parentNode === node {
-                            child._parentNode = nil
+                        if unsafe child._parentNode === node {
+                            unsafe child._parentNode = nil
                         }
                     }
                     stack.append(contentsOf: node.childNodes)
@@ -918,7 +918,7 @@ open class Node: Equatable, Hashable {
             if let doc = node as? Document {
                 return doc
             }
-            current = node._parentNode ?? node._detachedParentNode
+            current = unsafe node._parentNode ?? node._detachedParentNode
         }
         return nil
     }
@@ -1694,7 +1694,7 @@ open class Node: Equatable, Hashable {
      */
     @discardableResult
     @inline(__always)
-    open func traverse(_ nodeVisitor: NodeVisitor) throws -> Node {
+    open func traverse(_ nodeVisitor: any NodeVisitor) throws -> Node {
         let traversor: NodeTraversor = NodeTraversor(nodeVisitor)
         try traversor.traverse(self)
         return self

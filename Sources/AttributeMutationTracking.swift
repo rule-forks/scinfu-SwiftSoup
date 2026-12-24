@@ -145,8 +145,8 @@ internal extension Attributes {
 
     @usableFromInline
     func addOwner(_ node: Node) {
-        if ownerNode === node { return }
-        if let first = ownerNode, first.attributes === self {
+        if unsafe ownerNode === node { return }
+        if let first = unsafe ownerNode, first.attributes === self {
             let nodeId = ObjectIdentifier(node)
             if additionalOwnerNodes != nil {
                 let count = additionalOwnerNodes!.count
@@ -228,20 +228,20 @@ internal extension Attributes {
                     additionalOwnerCleanupThreshold = 16
                 }
             }
-            ownerNode = node
+            unsafe ownerNode = node
         }
     }
 
     @usableFromInline
     func removeOwner(_ node: Node) {
-        if ownerNode === node {
-            ownerNode = nil
+        if unsafe ownerNode === node {
+            unsafe ownerNode = nil
             if var extra = additionalOwnerNodes {
                 additionalOwnerNodes = nil
                 while !extra.isEmpty {
                     let candidate = extra.removeLast().value
                     if let candidate, candidate !== node, candidate.attributes === self {
-                        ownerNode = candidate
+                        unsafe ownerNode = candidate
                         break
                     }
                 }
@@ -298,10 +298,10 @@ internal extension Attributes {
                 compacted.append(reference)
             }
             additional = compacted
-            if ownerNode?.attributes !== self {
-                ownerNode = nil
+            if unsafe ownerNode?.attributes !== self {
+                unsafe ownerNode = nil
                 if let promoted = additional.first?.value {
-                    ownerNode = promoted
+                    unsafe ownerNode = promoted
                     additional.removeFirst()
                 }
             }
@@ -325,8 +325,8 @@ internal extension Attributes {
                     additionalOwnerNodeIndex = nil
                 }
             }
-        } else if ownerNode?.attributes !== self {
-            ownerNode = nil
+        } else if unsafe ownerNode?.attributes !== self {
+            unsafe ownerNode = nil
         }
 
         func notify(_ node: Node) {
@@ -338,7 +338,7 @@ internal extension Attributes {
             }
             node.markSourceDirty()
         }
-        if let ownerNode { notify(ownerNode) }
+        if let ownerNode = unsafe ownerNode { notify(ownerNode) }
         if let additionalOwnerNodes {
             for reference in additionalOwnerNodes {
                 if let owner = reference.value { notify(owner) }

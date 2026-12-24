@@ -51,7 +51,7 @@ public class XmlTreeBuilder: TreeBuilder {
     }
 
     override public func initialiseParse(_ input: UnsafeBufferPointer<UInt8>, owner: AnyObject?, _ baseUri: [UInt8], _ errors: ParseErrorList, _ settings: ParseSettings) {
-        super.initialiseParse(input, owner: owner, baseUri, errors, settings)
+        unsafe super.initialiseParse(input, owner: owner, baseUri, errors, settings)
         initialiseXmlDocument()
     }
 
@@ -119,13 +119,13 @@ public class XmlTreeBuilder: TreeBuilder {
     private static func hasXmlnsKeyPrefix(_ bytes: UnsafeBufferPointer<UInt8>) -> Bool {
         var start = 0
         var end = bytes.count
-        while start < end && isASCIIWhitespace(bytes[start]) { start += 1 }
-        while end > start && isASCIIWhitespace(bytes[end - 1]) { end -= 1 }
+        while unsafe start < end && isASCIIWhitespace(bytes[start]) { start += 1 }
+        while unsafe end > start && isASCIIWhitespace(bytes[end - 1]) { end -= 1 }
         let len = end - start
         // Attribute names have already been normalized according to the parser
         // settings. In case-preserving XML, XMLNS is an ordinary attribute.
-        guard len >= 5, bytes[start..<end].starts(with: "xmlns".utf8) else { return false }
-        return len == 5 || (len > 6 && bytes[start + 5] == 58) // ':' and a nonempty prefix
+        guard len >= 5, unsafe bytes[start..<end].starts(with: "xmlns".utf8) else { return false }
+        return unsafe len == 5 || (len > 6 && bytes[start + 5] == 58)
     }
 
     @inline(__always)
@@ -134,14 +134,14 @@ public class XmlTreeBuilder: TreeBuilder {
             for idx in 0..<attrs.pendingAttributesCount {
                 let item = pending[idx]
                 if let nameBytes = item.nameBytes {
-                    if nameBytes.withUnsafeBufferPointer(hasXmlnsKeyPrefix) { return true }
+                    if nameBytes.withUnsafeBufferPointer(unsafe hasXmlnsKeyPrefix) { return true }
                 } else if let nameSlice = item.nameSlice {
-                    if nameSlice.withUnsafeBytes(hasXmlnsKeyPrefix) { return true }
+                    if unsafe nameSlice.withUnsafeBytes(unsafe hasXmlnsKeyPrefix) { return true }
                 }
             }
         }
         for attr in attrs.attributes {
-            if attr.getKeyUTF8().withUnsafeBufferPointer(hasXmlnsKeyPrefix) {
+            if attr.getKeyUTF8().withUnsafeBufferPointer(unsafe hasXmlnsKeyPrefix) {
                 return true
             }
         }
@@ -170,7 +170,7 @@ public class XmlTreeBuilder: TreeBuilder {
         var sawPrefixes: Set<[UInt8]>? = nil
         for attr in attrs.attributes {
             let key = attr.getKeyUTF8()
-            guard key.withUnsafeBufferPointer(Self.hasXmlnsKeyPrefix) else { continue }
+            guard key.withUnsafeBufferPointer(unsafe Self.hasXmlnsKeyPrefix) else { continue }
             var start = 0
             var end = key.count
             while start < end && Self.isASCIIWhitespace(key[start]) { start += 1 }
@@ -231,7 +231,7 @@ public class XmlTreeBuilder: TreeBuilder {
     @inline(__always)
     private func insertNode(_ node: Node)throws {
         let parent: Element = stack.last ?? doc
-        if isBulkBuilding, node._parentNode == nil && node._detachedParentNode == nil {
+        if isBulkBuilding, unsafe node._parentNode == nil && node._detachedParentNode == nil {
             node.setParentNodeBulk(parent)
             parent.childNodes.append(node)
             node.setSiblingIndex(parent.childNodes.count - 1)

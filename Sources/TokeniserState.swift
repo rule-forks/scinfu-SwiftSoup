@@ -207,7 +207,7 @@ enum TokeniserState: TokeniserStateProtocol {
                 try t.emitEOF()
                 break
             }
-            let byte = r.input[r.pos]
+            let byte = unsafe r.input[r.pos]
             switch byte {
             case TokeniserStateVars.ampersandByte: // "&"
                 t.advanceTransitionAscii(.CharacterReferenceInData)
@@ -222,7 +222,7 @@ enum TokeniserState: TokeniserStateProtocol {
                     t.transition(.Data)
                     break
                 }
-                let next = r.input[r.pos]
+                let next = unsafe r.input[r.pos]
                 if t.matchesTagStart(next) {
                     if try TokeniserState.readTagNameFromTagOpen(t, r, true) {
                         return
@@ -2357,7 +2357,7 @@ enum TokeniserState: TokeniserStateProtocol {
         if t.trackAttributes {
             var i = r.pos
             while i < r.end {
-                let b = r.input[i]
+                let b = unsafe r.input[i]
                 if b == TokeniserStateVars.tabByte ||
                     b == TokeniserStateVars.newLineByte ||
                     b == TokeniserStateVars.carriageReturnByte ||
@@ -2369,7 +2369,7 @@ enum TokeniserState: TokeniserStateProtocol {
                 break
             }
             if i < r.end {
-                let b = r.input[i]
+                let b = unsafe r.input[i]
                 if b == TokeniserStateVars.greaterThanByte {
                     r.pos = i &+ 1
                     try t.emitTagPending()
@@ -2379,7 +2379,7 @@ enum TokeniserState: TokeniserStateProtocol {
                 if b == TokeniserStateVars.slashByte {
                     var j = i &+ 1
                     while j < r.end {
-                        let c = r.input[j]
+                        let c = unsafe r.input[j]
                         if c == TokeniserStateVars.tabByte ||
                             c == TokeniserStateVars.newLineByte ||
                             c == TokeniserStateVars.carriageReturnByte ||
@@ -2390,7 +2390,7 @@ enum TokeniserState: TokeniserStateProtocol {
                         }
                         break
                     }
-                    if j < r.end, r.input[j] == TokeniserStateVars.greaterThanByte {
+                    if j < r.end, unsafe r.input[j] == TokeniserStateVars.greaterThanByte {
                         t.tagPending._selfClosing = true
                         r.pos = j &+ 1
                         try t.emitTagPending()
@@ -2405,7 +2405,7 @@ enum TokeniserState: TokeniserStateProtocol {
             var inSingle = false
             var inDouble = false
             while i < r.end {
-                let b = r.input[i]
+                let b = unsafe r.input[i]
                 if inSingle {
                     if b == TokeniserStateVars.apostropheByte { // '
                         inSingle = false
@@ -2427,7 +2427,7 @@ enum TokeniserState: TokeniserStateProtocol {
                     inDouble = true
                 case TokeniserStateVars.slashByte:
                     let next = i &+ 1
-                    if next < r.end, r.input[next] == TokeniserStateVars.greaterThanByte { // '/>'
+                    if next < r.end, unsafe r.input[next] == TokeniserStateVars.greaterThanByte {
                         t.tagPending._selfClosing = true
                         r.pos = next &+ 1
                         try t.emitTagPending()

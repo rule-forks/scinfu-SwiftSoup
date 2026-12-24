@@ -6,6 +6,7 @@
 //
 
 import Foundation
+internal import SwiftSoupAdapter
 
 final class Tokeniser {
     var allowsCdata = true
@@ -26,23 +27,9 @@ final class Tokeniser {
     private static let literalNumericCharRefCache: [[UnicodeScalar]] = {
         return (0..<256).map { [UnicodeScalar($0)!] }
     }()
-    private static let htmlNumericCharRefCache: [[UnicodeScalar]] = {
-        var cache = literalNumericCharRefCache
-        // Cache the HTML numeric-reference result, not the input scalar. This
-        // keeps short decimal and general decimal/hex paths consistent without
-        // adding per-reference normalization work to the hot path.
-        cache[0] = [Tokeniser.replacementChar]
-        let c1Replacements: [UInt32] = [
-            0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
-            0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
-            0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
-            0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178
-        ]
-        for (offset, scalar) in c1Replacements.enumerated() {
-            cache[0x80 + offset] = [UnicodeScalar(scalar)!]
-        }
-        return cache
-    }()
+    private static let htmlNumericCharRefCache: [[UnicodeScalar]] = (0..<256).map {
+        [Standard.character(numbered: $0)]
+    }
     private static let notCharRefAsciiTable: [Bool] = {
         var table = [Bool](repeating: false, count: 128)
         table[Int(TokeniserStateVars.tabByte)] = true // \t
@@ -70,80 +57,59 @@ final class Tokeniser {
         guard let b0 = reader.currentByte(), b0 < TokeniserStateVars.asciiUpperLimitByte else { return nil }
         let pos = reader.pos
         let end = reader.end
-        let input = reader.input
+        let input = unsafe reader.input
         switch b0 {
         case TokeniserStateVars.lowerAByte: // a -> amp; / apos;
-            if pos + 3 < end &&
-                input[pos + 1] == TokeniserStateVars.lowerMByte && // m
-                input[pos + 2] == TokeniserStateVars.lowerPByte && // p
-                input[pos + 3] == TokeniserStateVars.semicolonByte {
+            if unsafe pos + 3 < end && input[pos + 1] == TokeniserStateVars.lowerMByte && input[pos + 2] == TokeniserStateVars.lowerPByte && input[pos + 3] == TokeniserStateVars.semicolonByte {
                 reader.pos = pos + 4
                 return Self.ampCodepoints
             }
-            if pos + 4 < end &&
-                input[pos + 1] == TokeniserStateVars.lowerPByte && // p
-                input[pos + 2] == TokeniserStateVars.lowerOByte && // o
-                input[pos + 3] == TokeniserStateVars.lowerSByte && // s
-                input[pos + 4] == TokeniserStateVars.semicolonByte {
+            if unsafe pos + 4 < end && input[pos + 1] == TokeniserStateVars.lowerPByte && input[pos + 2] == TokeniserStateVars.lowerOByte && input[pos + 3] == TokeniserStateVars.lowerSByte
+                && input[pos + 4] == TokeniserStateVars.semicolonByte
+            {
                 reader.pos = pos + 5
                 return Self.aposCodepoints
             }
         case TokeniserStateVars.lowerLByte: // l -> lt;
-            if pos + 2 < end &&
-                input[pos + 1] == TokeniserStateVars.lowerTByte && // t
-                input[pos + 2] == TokeniserStateVars.semicolonByte {
+            if unsafe pos + 2 < end && input[pos + 1] == TokeniserStateVars.lowerTByte && input[pos + 2] == TokeniserStateVars.semicolonByte {
                 reader.pos = pos + 3
                 return Self.ltCodepoints
             }
         case TokeniserStateVars.lowerGByte: // g -> gt;
-            if pos + 2 < end &&
-                input[pos + 1] == TokeniserStateVars.lowerTByte && // t
-                input[pos + 2] == TokeniserStateVars.semicolonByte {
+            if unsafe pos + 2 < end && input[pos + 1] == TokeniserStateVars.lowerTByte && input[pos + 2] == TokeniserStateVars.semicolonByte {
                 reader.pos = pos + 3
                 return Self.gtCodepoints
             }
         case TokeniserStateVars.lowerQByte: // q -> quot;
-            if pos + 4 < end &&
-                input[pos + 1] == TokeniserStateVars.lowerUByte && // u
-                input[pos + 2] == TokeniserStateVars.lowerOByte && // o
-                input[pos + 3] == TokeniserStateVars.lowerTByte && // t
-                input[pos + 4] == TokeniserStateVars.semicolonByte {
+            if unsafe pos + 4 < end && input[pos + 1] == TokeniserStateVars.lowerUByte && input[pos + 2] == TokeniserStateVars.lowerOByte && input[pos + 3] == TokeniserStateVars.lowerTByte
+                && input[pos + 4] == TokeniserStateVars.semicolonByte
+            {
                 reader.pos = pos + 5
                 return Self.quotCodepoints
             }
         case TokeniserStateVars.lowerNByte: // n -> nbsp;
-            if pos + 4 < end &&
-                input[pos + 1] == TokeniserStateVars.lowerBByte && // b
-                input[pos + 2] == TokeniserStateVars.lowerSByte && // s
-                input[pos + 3] == TokeniserStateVars.lowerPByte && // p
-                input[pos + 4] == TokeniserStateVars.semicolonByte {
+            if unsafe pos + 4 < end && input[pos + 1] == TokeniserStateVars.lowerBByte && input[pos + 2] == TokeniserStateVars.lowerSByte && input[pos + 3] == TokeniserStateVars.lowerPByte
+                && input[pos + 4] == TokeniserStateVars.semicolonByte
+            {
                 reader.pos = pos + 5
                 return Self.nbspCodepoints
             }
         case TokeniserStateVars.lowerCByte: // c -> copy;
-            if pos + 4 < end &&
-                input[pos + 1] == TokeniserStateVars.lowerOByte && // o
-                input[pos + 2] == TokeniserStateVars.lowerPByte && // p
-                input[pos + 3] == TokeniserStateVars.lowerYByte && // y
-                input[pos + 4] == TokeniserStateVars.semicolonByte {
+            if unsafe pos + 4 < end && input[pos + 1] == TokeniserStateVars.lowerOByte && input[pos + 2] == TokeniserStateVars.lowerPByte && input[pos + 3] == TokeniserStateVars.lowerYByte
+                && input[pos + 4] == TokeniserStateVars.semicolonByte
+            {
                 reader.pos = pos + 5
                 return Self.copyCodepoints
             }
         case TokeniserStateVars.lowerRByte: // r -> reg;
-            if pos + 3 < end &&
-                input[pos + 1] == TokeniserStateVars.lowerEByte && // e
-                input[pos + 2] == TokeniserStateVars.lowerGByte && // g
-                input[pos + 3] == TokeniserStateVars.semicolonByte {
+            if unsafe pos + 3 < end && input[pos + 1] == TokeniserStateVars.lowerEByte && input[pos + 2] == TokeniserStateVars.lowerGByte && input[pos + 3] == TokeniserStateVars.semicolonByte {
                 reader.pos = pos + 4
                 return Self.regCodepoints
             }
         case TokeniserStateVars.lowerTByte: // t -> trade;
-            if pos + 5 < end &&
-                input[pos + 1] == TokeniserStateVars.lowerRByte && // r
-                input[pos + 2] == TokeniserStateVars.lowerAByte && // a
-                input[pos + 3] == TokeniserStateVars.lowerDByte && // d
-                input[pos + 4] == TokeniserStateVars.lowerEByte && // e
-                input[pos + 5] == TokeniserStateVars.semicolonByte {
+            if unsafe pos + 5 < end && input[pos + 1] == TokeniserStateVars.lowerRByte && input[pos + 2] == TokeniserStateVars.lowerAByte && input[pos + 3] == TokeniserStateVars.lowerDByte
+                && input[pos + 4] == TokeniserStateVars.lowerEByte && input[pos + 5] == TokeniserStateVars.semicolonByte
+            {
                 reader.pos = pos + 6
                 return Self.tradeCodepoints
             }
@@ -330,9 +296,9 @@ final class Tokeniser {
                         for slice in pendingSlices {
                             let count = slice.count
                             if count == 0 { continue }
-                            slice.withUnsafeBufferPointer { src in
+                            unsafe slice.withUnsafeBufferPointer { src in
                                 guard let srcBase = src.baseAddress else { return }
-                                dstBase.advanced(by: offset).update(from: srcBase, count: count)
+                                unsafe dstBase.advanced(by: offset).update(from: srcBase, count: count)
                             }
                             offset += count
                         }
@@ -417,7 +383,7 @@ final class Tokeniser {
     @inline(__always)
     private func readDataStateTracked() throws {
         if reader.pos < reader.end {
-            let first = reader.input[reader.pos]
+            let first = unsafe reader.input[reader.pos]
             if first == TokeniserStateVars.ampersandByte ||
                 first == TokeniserStateVars.lessThanByte ||
                 first == TokeniserStateVars.nullByte {
@@ -441,7 +407,7 @@ final class Tokeniser {
 
     @inline(__always)
     private func handleDataStateDelimiterTracked() throws {
-        let byte = reader.input[reader.pos]
+        let byte = unsafe reader.input[reader.pos]
         switch byte {
         case TokeniserStateVars.ampersandByte: // "&"
             reader.advanceAscii()
@@ -457,7 +423,7 @@ final class Tokeniser {
                 transition(.Data)
                 return
             }
-            let next = reader.input[reader.pos]
+            let next = unsafe reader.input[reader.pos]
             if matchesTagStart(next) {
                 if try TokeniserState.readTagNameFromTagOpen(self, reader, true) {
                     return
@@ -511,7 +477,7 @@ final class Tokeniser {
             try emitEOF()
             return
         }
-        let first = reader.input[reader.pos]
+        let first = unsafe reader.input[reader.pos]
         if first == TokeniserStateVars.ampersandByte ||
             first == TokeniserStateVars.lessThanByte ||
             first == TokeniserStateVars.nullByte {
@@ -532,7 +498,7 @@ final class Tokeniser {
 
     @inline(__always)
     private func handleDataStateDelimiter() throws {
-        let byte = reader.input[reader.pos]
+        let byte = unsafe reader.input[reader.pos]
         switch byte {
         case TokeniserStateVars.ampersandByte: // "&"
             reader.advanceAscii()
@@ -546,7 +512,7 @@ final class Tokeniser {
                 transition(.Data)
                 return
             }
-            let next = reader.input[reader.pos]
+            let next = unsafe reader.input[reader.pos]
             if matchesTagStart(next) {
                 if try TokeniserState.readTagNameFromTagOpen(self, reader, true) {
                     return
@@ -816,7 +782,7 @@ final class Tokeniser {
                 return nil
             }
             var isHexMode = false
-            let first = reader.input[i]
+            let first = unsafe reader.input[i]
             if first == TokeniserStateVars.lowerXByte || first == TokeniserStateVars.upperXByte {
                 isHexMode = true
                 i &+= 1
@@ -824,13 +790,13 @@ final class Tokeniser {
             if !isHexMode {
                 let maxIndex = end &- 1
                 if i <= maxIndex {
-                    let d1 = reader.input[i]
+                    let d1 = unsafe reader.input[i]
                     if d1 >= TokeniserStateVars.zeroByte && d1 <= TokeniserStateVars.nineByte {
                         if i + 1 <= maxIndex {
-                            let d2 = reader.input[i + 1]
+                            let d2 = unsafe reader.input[i + 1]
                             if d2 >= TokeniserStateVars.zeroByte && d2 <= TokeniserStateVars.nineByte {
                                 if i + 2 <= maxIndex {
-                                    let d3 = reader.input[i + 2]
+                                    let d3 = unsafe reader.input[i + 2]
                                     if d3 == TokeniserStateVars.semicolonByte {
                                         let value = Int(d1 - TokeniserStateVars.zeroByte) * 10 + Int(d2 - TokeniserStateVars.zeroByte)
                                         reader.pos = i + 2
@@ -838,7 +804,8 @@ final class Tokeniser {
                                         return numericCharRefCache[value]
                                     }
                                     if d3 >= TokeniserStateVars.zeroByte && d3 <= TokeniserStateVars.nineByte, i + 3 <= maxIndex,
-                                       reader.input[i + 3] == TokeniserStateVars.semicolonByte {
+                                        unsafe reader.input[i + 3] == TokeniserStateVars.semicolonByte
+                                    {
                                         let value = Int(d1 - TokeniserStateVars.zeroByte) * 100 +
                                             Int(d2 - TokeniserStateVars.zeroByte) * 10 +
                                             Int(d3 - TokeniserStateVars.zeroByte)
@@ -865,7 +832,7 @@ final class Tokeniser {
             var consumed = false
             var overflow = false
             while i < end {
-                let byte = reader.input[i]
+                let byte = unsafe reader.input[i]
                 if byte >= TokeniserStateVars.asciiUpperLimitByte { break }
                 let digit: Int
                 if byte >= 48 && byte <= 57 {

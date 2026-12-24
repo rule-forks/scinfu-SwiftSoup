@@ -5,7 +5,7 @@
 //  Created by Nabil Chatbi on 29/09/16.
 //
 
-import Foundation
+public import Foundation
 
 	/**
 	 Parse markup into a Document with automatic format detection. If the input starts with an XML declaration
@@ -51,7 +51,7 @@ import Foundation
      */
     public func parse(_ baseUri: String,
                       withBytes provider: (_ parse: (UnsafeBufferPointer<UInt8>) throws -> Document) throws -> Document) rethrows -> Document {
-        return try Parser.parse(baseUri, withBytes: provider)
+    return try unsafe Parser.parse(baseUri, withBytes: provider)
     }
 
     /**
@@ -61,7 +61,7 @@ import Foundation
      - returns: sane HTML
      */
     public func parse(withBytes provider: (_ parse: (UnsafeBufferPointer<UInt8>) throws -> Document) throws -> Document) rethrows -> Document {
-        return try Parser.parse("", withBytes: provider)
+    return try unsafe Parser.parse("", withBytes: provider)
     }
 
 	/**

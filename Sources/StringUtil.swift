@@ -5,13 +5,13 @@
 //  Created by Nabil Chatbi on 20/04/16.
 //
 
+public import Foundation
+
 #if canImport(Darwin)
 import Darwin
 #elseif canImport(Glibc)
 import Glibc
 #endif
-
-import Foundation
 
 /**
  * A minimal String utility class. Designed for internal SwiftSoup use only.
@@ -172,7 +172,7 @@ open class StringUtil {
         var h = 0
         var n = 0
         while h < hayCount {
-            if Attributes.asciiLowercase(haystack[h]) == lowerNeedle[n] {
+            if unsafe Attributes.asciiLowercase(haystack[h]) == lowerNeedle[n] {
                 h &+= 1
                 n &+= 1
                 if n == needleCount {
@@ -198,7 +198,7 @@ open class StringUtil {
             for idx in 0..<needleCount {
                 lowerNeedle[idx] = Attributes.asciiLowercase(needle[idx])
             }
-            return bytes.withUnsafeBufferPointer { containsLowercaseAsciiKMP($0, lowerNeedle) }
+            return bytes.withUnsafeBufferPointer { unsafe containsLowercaseAsciiKMP($0, lowerNeedle) }
         }
         let limit = hayCount - needleCount
         var i = 0
@@ -229,7 +229,7 @@ open class StringUtil {
             for idx in 0..<needleCount {
                 lowerNeedle[idx] = Attributes.asciiLowercase(needle[idx])
             }
-            return bytes.withUnsafeBytes { containsLowercaseAsciiKMP($0, lowerNeedle) }
+            return unsafe bytes.withUnsafeBytes { unsafe containsLowercaseAsciiKMP($0, lowerNeedle) }
         }
         let limit = hayCount - needleCount
         var i = 0
@@ -269,7 +269,7 @@ open class StringUtil {
         if needleCount == 0 { return true }
         if needleCount > hayCount { return false }
         if needleCount > 8 {
-            return bytes.withUnsafeBufferPointer { containsLowercaseAsciiKMP($0, lowerNeedle) }
+            return bytes.withUnsafeBufferPointer { unsafe containsLowercaseAsciiKMP($0, lowerNeedle) }
         }
         let limit = hayCount - needleCount
         var i = 0
@@ -296,7 +296,7 @@ open class StringUtil {
         if needleCount == 0 { return true }
         if needleCount > hayCount { return false }
         if needleCount > 8 {
-            return bytes.withUnsafeBytes { containsLowercaseAsciiKMP($0, lowerNeedle) }
+            return unsafe bytes.withUnsafeBytes { unsafe containsLowercaseAsciiKMP($0, lowerNeedle) }
         }
         let limit = hayCount - needleCount
         var i = 0
@@ -510,8 +510,8 @@ open class StringUtil {
 
     static func normaliseWhitespace(_ string: ByteSlice) -> String {
         if !needsWhitespaceNormalization(string) {
-            return string.withUnsafeBytes { buf in
-                return String(decoding: buf, as: UTF8.self)
+            return unsafe string.withUnsafeBytes { buf in
+                return unsafe String(decoding: buf, as: UTF8.self)
             }
         }
         let sb: StringBuilder = StringBuilder(string.count)
@@ -700,47 +700,43 @@ open class StringUtil {
                 }
             }
             #if canImport(Darwin) || canImport(Glibc)
-            if !skipProbe {
-                let hasWhitespace = string.withUnsafeBytes { buf -> Bool in
-                    guard let basePtr = buf.bindMemory(to: UInt8.self).baseAddress else {
-                        return false
+                if !skipProbe {
+                    let hasWhitespace = string.withUnsafeBytes { buf -> Bool in
+                        guard let basePtr = unsafe buf.bindMemory(to: UInt8.self).baseAddress else {
+                            return false
+                        }
+                        return unsafe memchr(basePtr, Int32(TokeniserStateVars.spaceByte), count) != nil || memchr(basePtr, Int32(TokeniserStateVars.tabByte), count) != nil
+                            || memchr(basePtr, Int32(TokeniserStateVars.newLineByte), count) != nil || memchr(basePtr, Int32(TokeniserStateVars.formFeedByte), count) != nil
+                            || memchr(basePtr, Int32(TokeniserStateVars.carriageReturnByte), count) != nil || memchr(basePtr, Int32(utf8NBSPTrail), count) != nil
+                            || memchr(basePtr, Int32(utf8NBSPLead), count) != nil
                     }
-                    return memchr(basePtr, Int32(TokeniserStateVars.spaceByte), count) != nil ||
-                        memchr(basePtr, Int32(TokeniserStateVars.tabByte), count) != nil ||
-                        memchr(basePtr, Int32(TokeniserStateVars.newLineByte), count) != nil ||
-                        memchr(basePtr, Int32(TokeniserStateVars.formFeedByte), count) != nil ||
-                        memchr(basePtr, Int32(TokeniserStateVars.carriageReturnByte), count) != nil ||
-                        memchr(basePtr, Int32(utf8NBSPTrail), count) != nil ||
-                        memchr(basePtr, Int32(utf8NBSPLead), count) != nil
+                    if !hasWhitespace {
+                        accum.append(string)
+                        return
+                    }
+                }
+            #else
+                var hasWhitespace = false
+                for b in string {
+                    if b == TokeniserStateVars.spaceByte || (b >= TokeniserStateVars.tabByte && b <= TokeniserStateVars.carriageReturnByte) {
+                        hasWhitespace = true
+                        break
+                    }
                 }
                 if !hasWhitespace {
                     accum.append(string)
                     return
                 }
-            }
-            #else
-            var hasWhitespace = false
-            for b in string {
-                if b == TokeniserStateVars.spaceByte ||
-                    (b >= TokeniserStateVars.tabByte && b <= TokeniserStateVars.carriageReturnByte) {
-                    hasWhitespace = true
-                    break
-                }
-            }
-            if !hasWhitespace {
-                accum.append(string)
-                return
-            }
             #endif
         }
         var lastWasWhite = false
         var reachedNonWhite = false
         string.withUnsafeBytes { buf in
-            guard let basePtr = buf.bindMemory(to: UInt8.self).baseAddress else { return }
+            guard let basePtr = unsafe buf.bindMemory(to: UInt8.self).baseAddress else { return }
             let count = buf.count
             var i = 0
             while i < count {
-                let firstByte = basePtr[i]
+                let firstByte = unsafe basePtr[i]
                 if firstByte < TokeniserStateVars.asciiUpperLimitByte {
                     if isAsciiWhitespaceByte(firstByte) {
                         if (stripLeading && !reachedNonWhite) || lastWasWhite {
@@ -754,13 +750,13 @@ open class StringUtil {
                     }
                     var j = i &+ 1
                     while j < count {
-                        let b = basePtr[j]
+                        let b = unsafe basePtr[j]
                         if b >= TokeniserStateVars.asciiUpperLimitByte || isAsciiWhitespaceByte(b) {
                             break
                         }
                         j &+= 1
                     }
-                    accum.write(contentsOf: basePtr.advanced(by: i), count: j - i)
+                    unsafe accum.write(contentsOf: basePtr.advanced(by: i), count: j - i)
                     lastWasWhite = false
                     reachedNonWhite = true
                     i = j
@@ -768,7 +764,7 @@ open class StringUtil {
                 }
                 if firstByte == utf8NBSPLead {
                     let next = i &+ 1
-                    if next < count, basePtr[next] == utf8NBSPTrail {
+                    if next < count, unsafe basePtr[next] == utf8NBSPTrail {
                         if (stripLeading && !reachedNonWhite) || lastWasWhite {
                             i = next &+ 1
                             continue
@@ -789,7 +785,7 @@ open class StringUtil {
                 }
                 let next = i &+ scalarByteCount
                 if next > count { return }
-                accum.write(contentsOf: basePtr.advanced(by: i), count: scalarByteCount)
+                unsafe accum.write(contentsOf: basePtr.advanced(by: i), count: scalarByteCount)
                 lastWasWhite = false
                 reachedNonWhite = true
                 i = next
@@ -804,9 +800,9 @@ open class StringUtil {
         if string.isEmpty { return }
         var lastWasWhite = false
         var sawWhitespace = false
-        string.withUnsafeBytes { buf in
+        unsafe string.withUnsafeBytes { buf in
             guard let basePtr = buf.baseAddress else { return }
-            appendNormalisedWhitespaceBytes(
+            unsafe appendNormalisedWhitespaceBytes(
                 accum,
                 basePtr: basePtr,
                 count: buf.count,
@@ -839,9 +835,9 @@ open class StringUtil {
                                                   lastWasWhite: inout Bool) {
         var sawWhitespace = false
         if string.isEmpty { return }
-        string.withUnsafeBytes { buf in
+        unsafe string.withUnsafeBytes { buf in
             guard let basePtr = buf.baseAddress else { return }
-            appendNormalisedWhitespaceBytes(
+            unsafe appendNormalisedWhitespaceBytes(
                 accum,
                 basePtr: basePtr,
                 count: buf.count,
@@ -935,18 +931,31 @@ open class StringUtil {
                 }
             }
             #if canImport(Darwin) || canImport(Glibc)
-            if !skipProbe {
-                let hasWhitespace = string.withUnsafeBytes { buf -> Bool in
-                    guard let basePtr = buf.bindMemory(to: UInt8.self).baseAddress else {
-                        return false
+                if !skipProbe {
+                    let hasWhitespace = string.withUnsafeBytes { buf -> Bool in
+                        guard let basePtr = unsafe buf.bindMemory(to: UInt8.self).baseAddress else {
+                            return false
+                        }
+                        return unsafe memchr(basePtr, Int32(TokeniserStateVars.spaceByte), count) != nil || memchr(basePtr, Int32(TokeniserStateVars.tabByte), count) != nil
+                            || memchr(basePtr, Int32(TokeniserStateVars.newLineByte), count) != nil || memchr(basePtr, Int32(TokeniserStateVars.formFeedByte), count) != nil
+                            || memchr(basePtr, Int32(TokeniserStateVars.carriageReturnByte), count) != nil || memchr(basePtr, Int32(utf8NBSPTrail), count) != nil
+                            || memchr(basePtr, Int32(utf8NBSPLead), count) != nil
                     }
-                    return memchr(basePtr, Int32(TokeniserStateVars.spaceByte), count) != nil ||
-                        memchr(basePtr, Int32(TokeniserStateVars.tabByte), count) != nil ||
-                        memchr(basePtr, Int32(TokeniserStateVars.newLineByte), count) != nil ||
-                        memchr(basePtr, Int32(TokeniserStateVars.formFeedByte), count) != nil ||
-                        memchr(basePtr, Int32(TokeniserStateVars.carriageReturnByte), count) != nil ||
-                        memchr(basePtr, Int32(utf8NBSPTrail), count) != nil ||
-                        memchr(basePtr, Int32(utf8NBSPLead), count) != nil
+                    if !hasWhitespace {
+                        accum.append(string)
+                        if let last = string.last {
+                            lastWasWhite = (last == TokeniserStateVars.spaceByte)
+                        }
+                        return
+                    }
+                }
+            #else
+                var hasWhitespace = false
+                for b in string {
+                    if b == TokeniserStateVars.spaceByte || (b >= TokeniserStateVars.tabByte && b <= TokeniserStateVars.carriageReturnByte) {
+                        hasWhitespace = true
+                        break
+                    }
                 }
                 if !hasWhitespace {
                     accum.append(string)
@@ -955,32 +964,15 @@ open class StringUtil {
                     }
                     return
                 }
-            }
-            #else
-            var hasWhitespace = false
-            for b in string {
-                if b == TokeniserStateVars.spaceByte ||
-                    (b >= TokeniserStateVars.tabByte && b <= TokeniserStateVars.carriageReturnByte) {
-                    hasWhitespace = true
-                    break
-                }
-            }
-            if !hasWhitespace {
-                accum.append(string)
-                if let last = string.last {
-                    lastWasWhite = (last == TokeniserStateVars.spaceByte)
-                }
-                return
-            }
             #endif
         }
         var reachedNonWhite = false
         string.withUnsafeBytes { buf in
-            guard let basePtr = buf.bindMemory(to: UInt8.self).baseAddress else { return }
+            guard let basePtr = unsafe buf.bindMemory(to: UInt8.self).baseAddress else { return }
             let count = buf.count
             var i = 0
             while i < count {
-                let firstByte = basePtr[i]
+                let firstByte = unsafe basePtr[i]
                 if firstByte < TokeniserStateVars.asciiUpperLimitByte {
                     if isAsciiWhitespaceByte(firstByte) {
                         if (stripLeading && !reachedNonWhite) || lastWasWhite {
@@ -995,13 +987,13 @@ open class StringUtil {
                     }
                     var j = i &+ 1
                     while j < count {
-                        let b = basePtr[j]
+                        let b = unsafe basePtr[j]
                         if b >= TokeniserStateVars.asciiUpperLimitByte || isAsciiWhitespaceByte(b) {
                             break
                         }
                         j &+= 1
                     }
-                    accum.write(contentsOf: basePtr.advanced(by: i), count: j - i)
+                    unsafe accum.write(contentsOf: basePtr.advanced(by: i), count: j - i)
                     lastWasWhite = false
                     reachedNonWhite = true
                     i = j
@@ -1009,7 +1001,7 @@ open class StringUtil {
                 }
                 if firstByte == utf8NBSPLead {
                     let next = i &+ 1
-                    if next < count, basePtr[next] == utf8NBSPTrail {
+                    if next < count, unsafe basePtr[next] == utf8NBSPTrail {
                         if (stripLeading && !reachedNonWhite) || lastWasWhite {
                             i = next &+ 1
                             continue
@@ -1031,7 +1023,7 @@ open class StringUtil {
                 }
                 let next = i &+ scalarByteCount
                 if next > count { return }
-                accum.write(contentsOf: basePtr.advanced(by: i), count: scalarByteCount)
+                unsafe accum.write(contentsOf: basePtr.advanced(by: i), count: scalarByteCount)
                 lastWasWhite = false
                 reachedNonWhite = true
                 i = next
@@ -1046,9 +1038,9 @@ open class StringUtil {
                                                   lastWasWhite: inout Bool,
                                                   sawWhitespace: inout Bool) {
         if string.isEmpty { return }
-        string.withUnsafeBytes { buf in
+        unsafe string.withUnsafeBytes { buf in
             guard let basePtr = buf.baseAddress else { return }
-            appendNormalisedWhitespaceBytes(
+            unsafe appendNormalisedWhitespaceBytes(
                 accum,
                 basePtr: basePtr,
                 count: buf.count,
@@ -1073,7 +1065,7 @@ open class StringUtil {
         var asciiOnlySingleSpace = true
         var i = 0
         while i < count {
-            let b = basePtr[i]
+            let b = unsafe basePtr[i]
             if b >= TokeniserStateVars.asciiUpperLimitByte {
                 asciiOnlySingleSpace = false
                 break
@@ -1098,14 +1090,14 @@ open class StringUtil {
         }
         if asciiOnlySingleSpace {
             var start = 0
-            if (stripLeading || lastWasWhite) && basePtr[0] == TokeniserStateVars.spaceByte {
+            if unsafe (stripLeading || lastWasWhite) && basePtr[0] == TokeniserStateVars.spaceByte {
                 start = 1
                 if start >= count {
                     return
                 }
             }
-            accum.write(contentsOf: basePtr.advanced(by: start), count: count - start)
-            lastWasWhite = (basePtr[count - 1] == TokeniserStateVars.spaceByte)
+            unsafe accum.write(contentsOf: basePtr.advanced(by: start), count: count - start)
+            lastWasWhite = unsafe (basePtr[count - 1] == TokeniserStateVars.spaceByte)
             if sawSpace {
                 sawWhitespace = true
             }
@@ -1117,7 +1109,7 @@ open class StringUtil {
             var asciiOnly = true
             var j = 0
             while j < count {
-                let b = basePtr[j]
+                let b = unsafe basePtr[j]
                 if b >= TokeniserStateVars.asciiUpperLimitByte {
                     asciiOnly = false
                     break
@@ -1129,7 +1121,7 @@ open class StringUtil {
                 j &+= 1
             }
             if asciiOnly && !hasWhitespace {
-                accum.write(contentsOf: basePtr, count: count)
+                unsafe accum.write(contentsOf: basePtr, count: count)
                 lastWasWhite = false
                 return
             }
@@ -1138,43 +1130,40 @@ open class StringUtil {
             }
         }
         #if canImport(Darwin) || canImport(Glibc)
-        if !skipProbe {
-            let hasWhitespace = memchr(basePtr, Int32(TokeniserStateVars.spaceByte), count) != nil ||
-                memchr(basePtr, Int32(TokeniserStateVars.tabByte), count) != nil ||
-                memchr(basePtr, Int32(TokeniserStateVars.newLineByte), count) != nil ||
-                memchr(basePtr, Int32(TokeniserStateVars.formFeedByte), count) != nil ||
-                memchr(basePtr, Int32(TokeniserStateVars.carriageReturnByte), count) != nil ||
-                memchr(basePtr, Int32(utf8NBSPTrail), count) != nil ||
-                memchr(basePtr, Int32(utf8NBSPLead), count) != nil
+            if !skipProbe {
+                let hasWhitespace =
+                    unsafe memchr(basePtr, Int32(TokeniserStateVars.spaceByte), count) != nil || memchr(basePtr, Int32(TokeniserStateVars.tabByte), count) != nil
+                    || memchr(basePtr, Int32(TokeniserStateVars.newLineByte), count) != nil || memchr(basePtr, Int32(TokeniserStateVars.formFeedByte), count) != nil
+                    || memchr(basePtr, Int32(TokeniserStateVars.carriageReturnByte), count) != nil || memchr(basePtr, Int32(utf8NBSPTrail), count) != nil
+                    || memchr(basePtr, Int32(utf8NBSPLead), count) != nil
+                if !hasWhitespace {
+                    unsafe accum.write(contentsOf: basePtr, count: count)
+                    lastWasWhite = false
+                    return
+                }
+            }
+        #else
+            var hasWhitespace = false
+            var k = 0
+            while k < count {
+                let b = basePtr[k]
+                if b == TokeniserStateVars.spaceByte || (b >= TokeniserStateVars.tabByte && b <= TokeniserStateVars.carriageReturnByte) {
+                    hasWhitespace = true
+                    break
+                }
+                k &+= 1
+            }
             if !hasWhitespace {
                 accum.write(contentsOf: basePtr, count: count)
                 lastWasWhite = false
                 return
             }
-        }
-        #else
-        var hasWhitespace = false
-        var k = 0
-        while k < count {
-            let b = basePtr[k]
-            if b == TokeniserStateVars.spaceByte ||
-                (b >= TokeniserStateVars.tabByte && b <= TokeniserStateVars.carriageReturnByte) {
-                hasWhitespace = true
-                break
-            }
-            k &+= 1
-        }
-        if !hasWhitespace {
-            accum.write(contentsOf: basePtr, count: count)
-            lastWasWhite = false
-            return
-        }
         #endif
 
         var reachedNonWhite = false
         var idx = 0
         while idx < count {
-            let firstByte = basePtr[idx]
+            let firstByte = unsafe basePtr[idx]
             if firstByte < TokeniserStateVars.asciiUpperLimitByte {
                 if isAsciiWhitespaceByte(firstByte) {
                     if (stripLeading && !reachedNonWhite) || lastWasWhite {
@@ -1189,13 +1178,13 @@ open class StringUtil {
                 }
                 var j = idx &+ 1
                 while j < count {
-                    let b = basePtr[j]
+                    let b = unsafe basePtr[j]
                     if b >= TokeniserStateVars.asciiUpperLimitByte || isAsciiWhitespaceByte(b) {
                         break
                     }
                     j &+= 1
                 }
-                accum.write(contentsOf: basePtr.advanced(by: idx), count: j - idx)
+                unsafe accum.write(contentsOf: basePtr.advanced(by: idx), count: j - idx)
                 lastWasWhite = false
                 reachedNonWhite = true
                 idx = j
@@ -1203,7 +1192,7 @@ open class StringUtil {
             }
             if firstByte == utf8NBSPLead {
                 let next = idx &+ 1
-                if next < count, basePtr[next] == utf8NBSPTrail {
+                if next < count, unsafe basePtr[next] == utf8NBSPTrail {
                     if (stripLeading && !reachedNonWhite) || lastWasWhite {
                         idx = next &+ 1
                         continue
@@ -1229,14 +1218,14 @@ open class StringUtil {
             // Preserve the existing lead-byte stepping and truncated-tail behavior.
             var runEnd = next
             while runEnd < count {
-                let lead = basePtr[runEnd]
+                let lead = unsafe basePtr[runEnd]
                 if lead < TokeniserStateVars.asciiUpperLimitByte { break }
-                if lead == utf8NBSPLead && runEnd + 1 < count && basePtr[runEnd + 1] == utf8NBSPTrail { break }
+                if unsafe lead == utf8NBSPLead && runEnd + 1 < count && basePtr[runEnd + 1] == utf8NBSPTrail { break }
                 let width = lead < utf8Lead3Min ? 2 : (lead < utf8Lead4Min ? 3 : 4)
                 if width > count - runEnd { break }
                 runEnd += width
             }
-            accum.write(contentsOf: basePtr.advanced(by: idx), count: runEnd - idx)
+            unsafe accum.write(contentsOf: basePtr.advanced(by: idx), count: runEnd - idx)
             lastWasWhite = false
             reachedNonWhite = true
             idx = runEnd

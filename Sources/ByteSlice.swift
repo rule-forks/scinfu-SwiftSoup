@@ -1,9 +1,10 @@
-import Foundation
+public import Foundation
 
 @usableFromInline
 final class ByteStorage: @unchecked Sendable {
+    // SAFETY: the owner in the same case keeps the memory of the pointer alive.
     @usableFromInline
-    enum Backing {
+    @safe enum Backing {
         case array([UInt8])
         case data(Data)
         case buffer(UnsafePointer<UInt8>, Int, AnyObject?)
@@ -24,7 +25,7 @@ final class ByteStorage: @unchecked Sendable {
 
     @usableFromInline
     init(buffer base: UnsafePointer<UInt8>, count: Int, owner: AnyObject?) {
-        self.backing = .buffer(base, count, owner)
+        self.backing = unsafe .buffer(base, count, owner)
     }
 
     @inline(__always)
@@ -35,7 +36,7 @@ final class ByteStorage: @unchecked Sendable {
         case .data(let data):
             return data[data.startIndex + index]
         case .buffer(let base, _, _):
-            return base[index]
+            return unsafe base[index]
         }
     }
 
@@ -46,18 +47,18 @@ final class ByteStorage: @unchecked Sendable {
         case .array(let array):
             return try array.withUnsafeBufferPointer { buf in
                 let base = buf.baseAddress
-                let slice = UnsafeBufferPointer(start: base == nil ? nil : base! + start, count: length)
-                return try body(slice)
+                let slice = unsafe UnsafeBufferPointer(start: base.map { unsafe $0 + start }, count: length)
+                return try unsafe body(slice)
             }
         case .data(let data):
-            return try data.withUnsafeBytes { raw in
-                let base = raw.bindMemory(to: UInt8.self).baseAddress
-                let slice = UnsafeBufferPointer(start: base == nil ? nil : base! + start, count: length)
-                return try body(slice)
+            return try unsafe data.withUnsafeBytes { raw in
+                let base = unsafe raw.bindMemory(to: UInt8.self).baseAddress
+                let slice = unsafe UnsafeBufferPointer(start: base.map { unsafe $0 + start }, count: length)
+                return try unsafe body(slice)
             }
         case .buffer(let base, _, _):
-            let slice = UnsafeBufferPointer(start: base + start, count: length)
-            return try body(slice)
+            let slice = unsafe UnsafeBufferPointer(start: base + start, count: length)
+            return try unsafe body(slice)
         }
     }
 
@@ -71,7 +72,7 @@ final class ByteStorage: @unchecked Sendable {
         case .data(let data):
             return Array(data[data.startIndex + start ..< data.startIndex + end])
         case .buffer(let base, _, _):
-            return Array(UnsafeBufferPointer(start: base + start, count: length))
+            return unsafe Array(UnsafeBufferPointer(start: base + start, count: length))
         }
     }
 
@@ -151,20 +152,20 @@ struct ByteSlice: RandomAccessCollection, Hashable, Sendable {
     @usableFromInline
     @inline(__always)
     func withUnsafeBytes<R>(_ body: (UnsafeBufferPointer<UInt8>) throws -> R) rethrows -> R {
-        return try storage.withUnsafeBytes(start, end, body)
+        return try unsafe storage.withUnsafeBytes(start, end, body)
     }
 
     @usableFromInline
     @inline(__always)
     func withUnsafeBufferPointer<R>(_ body: (UnsafeBufferPointer<UInt8>) throws -> R) rethrows -> R {
-        return try withUnsafeBytes(body)
+        return try unsafe withUnsafeBytes(body)
     }
 
     /// All backing stores expose contiguous bytes for the duration of the closure.
     @usableFromInline
     @inline(__always)
     func withContiguousStorageIfAvailable<R>(_ body: (UnsafeBufferPointer<UInt8>) throws -> R) rethrows -> R? {
-        return try withUnsafeBytes(body)
+        return try unsafe withUnsafeBytes(body)
     }
 }
 
@@ -176,11 +177,11 @@ extension ByteSlice {
 
     @inline(__always)
     func lowercased() -> ByteSlice {
-        return withUnsafeBytes { bytes in
-            guard let firstUppercase = bytes.firstIndex(where: { $0 >= 65 && $0 <= 90 }) else {
+        return unsafe withUnsafeBytes { bytes in
+            guard let firstUppercase = unsafe bytes.firstIndex(where: { $0 >= 65 && $0 <= 90 }) else {
                 return self
             }
-            var lowered = Array(bytes)
+            var lowered = unsafe Array(bytes)
             for index in firstUppercase..<lowered.count {
                 let byte = lowered[index]
                 if byte >= 65 && byte <= 90 {
@@ -193,7 +194,7 @@ extension ByteSlice {
 
     @inline(__always)
     func trim() -> ByteSlice {
-        return withUnsafeBytes { bytes in
+        return unsafe withUnsafeBytes { bytes in
             @inline(__always)
             func isWhitespace(_ byte: UInt8) -> Bool {
                 return byte == TokeniserStateVars.spaceByte ||
@@ -201,8 +202,8 @@ extension ByteSlice {
             }
             var lower = 0
             var upper = bytes.count
-            while lower < upper, isWhitespace(bytes[lower]) { lower += 1 }
-            while lower < upper, isWhitespace(bytes[upper - 1]) { upper -= 1 }
+            while lower < upper, unsafe isWhitespace(bytes[lower]) { lower += 1 }
+            while lower < upper, unsafe isWhitespace(bytes[upper - 1]) { upper -= 1 }
             return self[lower..<upper]
         }
     }
@@ -229,10 +230,10 @@ extension ByteSlice {
     @inline(__always)
     static func == (lhs: ByteSlice, rhs: ByteSlice) -> Bool {
         if lhs.count != rhs.count { return false }
-        return lhs.withUnsafeBytes { left in
-            rhs.withUnsafeBytes { right in
+        return unsafe lhs.withUnsafeBytes { left in
+            unsafe rhs.withUnsafeBytes { right in
                 for index in 0..<left.count {
-                    if left[index] != right[index] { return false }
+                    if unsafe left[index] != right[index] { return false }
                 }
                 return true
             }
@@ -243,8 +244,8 @@ extension ByteSlice {
     @inline(__always)
     func hash(into hasher: inout Hasher) {
         hasher.combine(count)
-        withUnsafeBytes { bytes in
-            hasher.combine(bytes: UnsafeRawBufferPointer(bytes))
+        unsafe withUnsafeBytes { bytes in
+            unsafe hasher.combine(bytes: UnsafeRawBufferPointer(bytes))
         }
     }
 }

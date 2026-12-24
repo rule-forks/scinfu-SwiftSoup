@@ -5,7 +5,7 @@
 //  Created by Nabil Chatbi on 21/04/16.
 //
 
-import Foundation
+public import Foundation
 
 extension UInt8 {
     /// Checks if the byte represents a whitespace character:
@@ -276,7 +276,7 @@ extension String {
             var out = [UInt8](repeating: 0, count: count)
             out.withUnsafeMutableBytes { dst in
                 if let dstBase = dst.baseAddress {
-                    dstBase.copyMemory(from: srcBase, byteCount: count)
+                    unsafe dstBase.copyMemory(from: srcBase, byteCount: count)
                 }
             }
             return out

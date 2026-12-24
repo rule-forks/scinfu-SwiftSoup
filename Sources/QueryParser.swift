@@ -15,7 +15,7 @@ public class QueryParser {
     private static let AttributeEvals: [String]  = ["=", "!=", "^=", "$=", "*=", "~=", "|="]
 
     /// Mutex lock for the cache instance.
-    private static let cacheMutex = Mutex()
+    private static let cacheMutex = NSLock()
 
     /// Cache instance. Must always access this with the ``QueryParser/cacheMutex``.
     nonisolated(unsafe)
@@ -141,12 +141,12 @@ public class QueryParser {
         get {
             Self.cacheMutex.lock()
             defer { Self.cacheMutex.unlock() }
-            return Self.cacheInstance
+            return unsafe Self.cacheInstance
         }
         set {
             Self.cacheMutex.lock()
             defer { Self.cacheMutex.unlock() }
-            Self.cacheInstance = newValue
+            unsafe Self.cacheInstance = newValue
         }
     }
     

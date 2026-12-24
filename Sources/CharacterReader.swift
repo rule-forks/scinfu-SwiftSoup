@@ -7,7 +7,8 @@ import Glibc
 
 fileprivate let hexCharacterSet = CharacterSet(charactersIn: "0123456789ABCDEFabcdef")
 
-public final class CharacterReader {
+// SAFETY: storage or owner keeps the memory of input alive as long as the reader.
+@safe public final class CharacterReader {
     private static let empty = ""
     public static let EOF: UnicodeScalar = "\u{FFFF}" // 65535
     public let input: UnsafeBufferPointer<UInt8>
@@ -78,9 +79,9 @@ public final class CharacterReader {
         self.owner = nil
         var base: UnsafePointer<UInt8>? = nil
         input.withUnsafeBufferPointer { buf in
-            base = buf.baseAddress
+            unsafe base = buf.baseAddress
         }
-        self.input = UnsafeBufferPointer(start: base, count: input.count)
+        unsafe self.input = unsafe UnsafeBufferPointer(start: base, count: input.count)
         self.start = 0
         self.pos = 0
         self.mark = 0
@@ -92,11 +93,11 @@ public final class CharacterReader {
         if let storage {
             self.storage = storage
         } else if let base = input.baseAddress, owner != nil {
-            self.storage = ByteStorage(buffer: base, count: input.count, owner: owner)
+            self.storage = unsafe ByteStorage(buffer: base, count: input.count, owner: owner)
         } else {
             self.storage = nil
         }
-        self.input = input
+        unsafe self.input = unsafe input
         self.start = 0
         self.pos = 0
         self.mark = 0
@@ -104,7 +105,7 @@ public final class CharacterReader {
     }
 
     public convenience init(_ input: UnsafeBufferPointer<UInt8>, owner: AnyObject? = nil) {
-        self.init(input, storage: nil, owner: owner)
+        unsafe self.init(input, storage: nil, owner: owner)
     }
     
     public convenience init(_ input: String) {
@@ -117,12 +118,12 @@ public final class CharacterReader {
         if let storage {
             return ByteSlice(storage: storage, start: start, end: end)
         }
-        if let base = input.baseAddress, owner != nil {
-            let storage = ByteStorage(buffer: base, count: input.count, owner: owner)
+        if let base = unsafe input.baseAddress, owner != nil {
+            let storage = unsafe ByteStorage(buffer: base, count: input.count, owner: owner)
             self.storage = storage
             return ByteSlice(storage: storage, start: start, end: end)
         }
-        let array = Array(input)
+        let array = unsafe Array(input)
         let storage = ByteStorage(array: array)
         self.storage = storage
         return ByteSlice(storage: storage, start: start, end: end)
@@ -139,14 +140,14 @@ public final class CharacterReader {
     public func current() -> UnicodeScalar {
         guard pos < end else { return CharacterReader.EOF }
 
-        let firstByte = input[pos]
+        let firstByte = unsafe input[pos]
         if firstByte < Self.asciiUpperLimitByte {
             return UnicodeScalar(firstByte)
         }
 
         var utf8Decoder = UTF8()
-        var iterator = input[pos...].makeIterator()
-        switch utf8Decoder.decode(&iterator) {
+        var iterator = unsafe input[pos...].makeIterator()
+        switch unsafe utf8Decoder.decode(&iterator) {
         case .scalarValue(let scalar):
             return scalar
         case .emptyInput, .error:
@@ -157,7 +158,7 @@ public final class CharacterReader {
     func currentUTF8Slice() -> ByteSlice {
         guard pos < end else { return TokeniserStateVars.eofUTF8Slice }
         
-        let firstByte = input[pos]
+        let firstByte = unsafe input[pos]
 
         let length: Int
         
@@ -181,7 +182,7 @@ public final class CharacterReader {
         
         // Validate continuation bytes (they should all be 10xxxxxx)
         for i in 1..<length {
-            if input[pos + i] & Self.utf8ContinuationMask != Self.utf8ContinuationValue {
+            if unsafe input[pos + i] & Self.utf8ContinuationMask != Self.utf8ContinuationValue {
                 return ByteSlice.empty // Invalid UTF-8 sequence
             }
         }
@@ -197,13 +198,13 @@ public final class CharacterReader {
     @inline(__always)
     public func currentByte() -> UInt8? {
         guard pos < end else { return nil }
-        return input[pos]
+        return unsafe input[pos]
     }
 
     @inline(__always)
     public func consumeByte() -> UInt8? {
         guard pos < end else { return nil }
-        let byte = input[pos]
+        let byte = unsafe input[pos]
         pos &+= 1
         return byte
     }
@@ -211,7 +212,7 @@ public final class CharacterReader {
     @inline(__always)
     public func consumeAsciiScalar() -> UnicodeScalar {
         guard pos < end else { return CharacterReader.EOF }
-        let byte = input[pos]
+        let byte = unsafe input[pos]
         pos &+= 1
         return UnicodeScalar(byte)
     }
@@ -220,15 +221,15 @@ public final class CharacterReader {
     public func consume() -> UnicodeScalar {
         guard pos < end else { return CharacterReader.EOF }
 
-        let firstByte = input[pos]
+        let firstByte = unsafe input[pos]
         if firstByte < Self.asciiUpperLimitByte {
             pos += 1
             return UnicodeScalar(firstByte)
         }
 
         var utf8Decoder = UTF8()
-        var iterator = input[pos...].makeIterator()
-        switch utf8Decoder.decode(&iterator) {
+        var iterator = unsafe input[pos...].makeIterator()
+        switch unsafe utf8Decoder.decode(&iterator) {
         case .scalarValue(let scalar):
             let scalarLength = UTF8.width(scalar)
             pos += scalarLength
@@ -249,8 +250,8 @@ public final class CharacterReader {
             index -= 1
             // UTF8 decoders buffer input; each new iterator needs fresh state.
             var utf8Decoder = UTF8()
-            var iterator = input[index..<pos].makeIterator()
-            switch utf8Decoder.decode(&iterator) {
+            var iterator = unsafe input[index..<pos].makeIterator()
+            switch unsafe utf8Decoder.decode(&iterator) {
             case .scalarValue(let scalar):
                 let scalarLength = UTF8.width(scalar)
                 if index + scalarLength == pos {
@@ -267,7 +268,7 @@ public final class CharacterReader {
     
     public func advance() {
         guard pos < end else { return }
-        let firstByte = input[pos]
+        let firstByte = unsafe input[pos]
         if firstByte < Self.asciiUpperLimitByte {
             pos += 1
             return
@@ -294,15 +295,15 @@ public final class CharacterReader {
     public func consumeAsString() -> String {
         guard pos < end else { return "" }
 
-        let firstByte = input[pos]
+        let firstByte = unsafe input[pos]
         if firstByte < Self.asciiUpperLimitByte {
             pos += 1
             return String(UnicodeScalar(firstByte))
         }
 
         var utf8Decoder = UTF8()
-        var iterator = input[pos...].makeIterator()
-        switch utf8Decoder.decode(&iterator) {
+        var iterator = unsafe input[pos...].makeIterator()
+        switch unsafe utf8Decoder.decode(&iterator) {
         case .scalarValue(let scalar):
             let scalarLength = UTF8.width(scalar)
             pos += scalarLength
@@ -334,7 +335,7 @@ public final class CharacterReader {
                 break
             }
             while pos < end {
-                let byte = input[pos]
+                let byte = unsafe input[pos]
                 if testBit(chars.singleByteMask, byte) {
                     return slice(start, pos)
                 }
@@ -345,12 +346,12 @@ public final class CharacterReader {
 
         while pos < end {
             // Skip continuation bytes
-            if input[pos] & 0b11000000 == 0b10000000 {
+            if unsafe input[pos] & 0b11000000 == 0b10000000 {
                 pos += 1
                 continue
             }
 
-            let firstByte = input[pos]
+            let firstByte = unsafe input[pos]
             if firstByte < Self.asciiUpperLimitByte {
                 if chars.contains(firstByte) {
                     return slice(start, pos)
@@ -437,7 +438,7 @@ public final class CharacterReader {
     func consumeLetterSequenceSlice() -> ByteSlice {
         let start = pos
         while pos < end {
-            let firstByte = input[pos]
+            let firstByte = unsafe input[pos]
             if firstByte < Self.asciiUpperLimitByte {
                 if (firstByte >= 65 && firstByte <= 90) || (firstByte >= 97 && firstByte <= 122) {
                     pos += 1
@@ -449,7 +450,7 @@ public final class CharacterReader {
         }
 
         while pos < end {
-            let firstByte = input[pos]
+            let firstByte = unsafe input[pos]
             if firstByte < Self.asciiUpperLimitByte {
                 if (firstByte >= 65 && firstByte <= 90) || (firstByte >= 97 && firstByte <= 122) {
                     pos += 1
@@ -460,8 +461,8 @@ public final class CharacterReader {
 
             // UTF8 decoders buffer input; each new iterator needs fresh state.
             var utf8Decoder = UTF8()
-            var iterator = input[pos...].makeIterator()
-            switch utf8Decoder.decode(&iterator) {
+            var iterator = unsafe input[pos...].makeIterator()
+            switch unsafe utf8Decoder.decode(&iterator) {
             case .scalarValue(let scalar) where CharacterSet.letters.contains(scalar):
                 let scalarLength = UTF8.width(scalar)
                 pos += scalarLength
@@ -475,7 +476,7 @@ public final class CharacterReader {
     func consumeLetterThenDigitSequenceSlice() -> ByteSlice {
         let start = pos
         letterLoop: while pos < end {
-            let firstByte = input[pos]
+            let firstByte = unsafe input[pos]
             if firstByte < Self.asciiUpperLimitByte {
                 if (firstByte >= 65 && firstByte <= 90) || (firstByte >= 97 && firstByte <= 122) {
                     pos += 1
@@ -487,7 +488,7 @@ public final class CharacterReader {
         }
 
         letterLoop: while pos < end {
-            let firstByte = input[pos]
+            let firstByte = unsafe input[pos]
             if firstByte < Self.asciiUpperLimitByte {
                 if (firstByte >= 65 && firstByte <= 90) || (firstByte >= 97 && firstByte <= 122) {
                     pos += 1
@@ -498,8 +499,8 @@ public final class CharacterReader {
 
             // UTF8 decoders buffer input; each new iterator needs fresh state.
             var utf8Decoder = UTF8()
-            var iterator = input[pos...].makeIterator()
-            switch utf8Decoder.decode(&iterator) {
+            var iterator = unsafe input[pos...].makeIterator()
+            switch unsafe utf8Decoder.decode(&iterator) {
             case .scalarValue(let scalar) where CharacterSet.letters.contains(scalar):
                 let scalarLength = UTF8.width(scalar)
                 pos += scalarLength
@@ -509,7 +510,7 @@ public final class CharacterReader {
         }
         
         digitLoop: while pos < end {
-            let firstByte = input[pos]
+            let firstByte = unsafe input[pos]
             if firstByte < Self.asciiUpperLimitByte {
                 if firstByte >= 48 && firstByte <= 57 {
                     pos += 1
@@ -521,7 +522,7 @@ public final class CharacterReader {
         }
 
         digitLoop: while pos < end {
-            let firstByte = input[pos]
+            let firstByte = unsafe input[pos]
             if firstByte < Self.asciiUpperLimitByte {
                 if firstByte >= 48 && firstByte <= 57 {
                     pos += 1
@@ -532,8 +533,8 @@ public final class CharacterReader {
 
             // UTF8 decoders buffer input; each new iterator needs fresh state.
             var utf8Decoder = UTF8()
-            var iterator = input[pos...].makeIterator()
-            switch utf8Decoder.decode(&iterator) {
+            var iterator = unsafe input[pos...].makeIterator()
+            switch unsafe utf8Decoder.decode(&iterator) {
             case .scalarValue(let scalar) where CharacterSet.decimalDigits.contains(scalar):
                 let scalarLength = UTF8.width(scalar)
                 pos += scalarLength
@@ -548,7 +549,7 @@ public final class CharacterReader {
     func consumeHexSequenceSlice() -> ByteSlice {
         let start = pos
         while pos < end {
-            let firstByte = input[pos]
+            let firstByte = unsafe input[pos]
             if firstByte < Self.asciiUpperLimitByte {
                 let isHex = (firstByte >= 48 && firstByte <= 57) ||
                     (firstByte >= 65 && firstByte <= 70) ||
@@ -563,7 +564,7 @@ public final class CharacterReader {
         }
 
         while pos < end {
-            let firstByte = input[pos]
+            let firstByte = unsafe input[pos]
             if firstByte < Self.asciiUpperLimitByte {
                 let isHex = (firstByte >= 48 && firstByte <= 57) ||
                     (firstByte >= 65 && firstByte <= 70) ||
@@ -577,8 +578,8 @@ public final class CharacterReader {
 
             // UTF8 decoders buffer input; each new iterator needs fresh state.
             var utf8Decoder = UTF8()
-            var iterator = input[pos...].makeIterator()
-            switch utf8Decoder.decode(&iterator) {
+            var iterator = unsafe input[pos...].makeIterator()
+            switch unsafe utf8Decoder.decode(&iterator) {
             case .scalarValue(let scalar) where hexCharacterSet.contains(scalar):
                 let scalarLength = UTF8.width(scalar)
                 pos += scalarLength
@@ -592,7 +593,7 @@ public final class CharacterReader {
     func consumeDigitSequenceSlice() -> ByteSlice {
         let start = pos
         while pos < end {
-            let firstByte = input[pos]
+            let firstByte = unsafe input[pos]
             if firstByte < Self.asciiUpperLimitByte {
                 if firstByte >= 48 && firstByte <= 57 {
                     pos += 1
@@ -619,13 +620,13 @@ public final class CharacterReader {
     public func matches(_ c: UnicodeScalar) -> Bool {
         guard pos < end else { return false }
         if c.value < Self.asciiUpperLimitByte {
-            return input[pos] == UInt8(c.value)
+            return unsafe input[pos] == UInt8(c.value)
         }
         
         // Decode the UTF-8 byte sequence at the current position
         var utf8Decoder = UTF8()
-        var iterator = input[pos...].makeIterator()
-        switch utf8Decoder.decode(&iterator) {
+        var iterator = unsafe input[pos...].makeIterator()
+        switch unsafe utf8Decoder.decode(&iterator) {
         case .scalarValue(let scalar):
             return scalar == c
         case .emptyInput, .error:
@@ -643,7 +644,7 @@ public final class CharacterReader {
         if !ignoreCase {
             guard seq.count <= end - pos else { return false }
             let endIndex = pos + seq.count
-            if input[pos..<endIndex].elementsEqual(seq) {
+            if unsafe input[pos..<endIndex].elementsEqual(seq) {
                 if consume { pos = endIndex }
                 return true
             }
@@ -659,7 +660,7 @@ public final class CharacterReader {
             guard seq.count <= end - pos else { return false }
             var idx = pos
             for expected in seq {
-                let actual = input[idx]
+                let actual = unsafe input[idx]
                 let a = (actual >= 65 && actual <= 90) ? actual &+ 32 : actual
                 let e = (expected >= 65 && expected <= 90) ? expected &+ 32 : expected
                 if a != e { return false }
@@ -673,13 +674,13 @@ public final class CharacterReader {
         // bytes. Keep each buffering decoder paired with one persistent iterator.
         var current = pos
         var inputDecoder = UTF8()
-        var inputIterator = input[pos...].makeIterator()
+        var inputIterator = unsafe input[pos...].makeIterator()
         var expectedDecoder = UTF8()
         var expectedIterator = seq.makeIterator()
         while true {
             switch expectedDecoder.decode(&expectedIterator) {
             case .scalarValue(let expected):
-                guard case .scalarValue(let actual) = inputDecoder.decode(&inputIterator),
+                guard case .scalarValue(let actual) = unsafe inputDecoder.decode(&inputIterator),
                       actual.properties.uppercaseMapping == expected.properties.uppercaseMapping else {
                     return false
                 }
@@ -764,7 +765,7 @@ public final class CharacterReader {
     public func matchesLetter() -> Bool {
         guard pos < end else { return false }
         
-        let firstByte = input[pos]
+        let firstByte = unsafe input[pos]
         if firstByte < Self.asciiUpperLimitByte {
             return (firstByte >= 65 && firstByte <= 90) || (firstByte >= 97 && firstByte <= 122)
         }
@@ -789,7 +790,7 @@ public final class CharacterReader {
         guard pos < end
         else { return false }
 
-        let firstByte = input[pos]
+        let firstByte = unsafe input[pos]
         if firstByte < Self.asciiUpperLimitByte {
             return firstByte >= 48 && firstByte <= 57
         }
@@ -878,11 +879,11 @@ public final class CharacterReader {
             let lastStart = end - count
             var candidate = pos
             while candidate <= lastStart {
-                if lower(input[candidate]) == first {
+                if unsafe lower(input[candidate]) == first {
                     var offset = 1
                     while offset < count {
                         let expected = offset < prefixCount ? prefix[offset] : suffix[offset - prefixCount]
-                        if lower(input[candidate + offset]) != lower(expected) { break }
+                        if unsafe lower(input[candidate + offset]) != lower(expected) { break }
                         offset += 1
                     }
                     if offset == count { return candidate }
@@ -913,7 +914,7 @@ public final class CharacterReader {
         var h = pos
         var n = 0
         while h < end {
-            if lower(input[h]) == needle[n] {
+            if unsafe lower(input[h]) == needle[n] {
                 h &+= 1
                 n &+= 1
                 if n == count {
@@ -935,7 +936,7 @@ public final class CharacterReader {
 
     @inline(__always)
     public func toString() -> String {
-        return String(decoding: input[pos...], as: UTF8.self)
+        return unsafe String(decoding: input[pos...], as: UTF8.self)
     }
 
     @inline(__always)
@@ -950,7 +951,7 @@ public final class CharacterReader {
             transformedFirst = (b >= 65 && b <= 90) ? b &+ 32 : b
         }
         if seq.count == 1 {
-            return input[pos...].firstIndex(of: transformedFirst) != nil
+            return unsafe input[pos...].firstIndex(of: transformedFirst) != nil
         }
         guard seq.count <= end - pos else { return false }
         if seq.count > 8 {
@@ -966,7 +967,7 @@ public final class CharacterReader {
         let lastStart = end - seq.count
         var i = pos
         while i <= lastStart {
-            if input[i] == transformedFirst {
+            if unsafe input[i] == transformedFirst {
                 var j = 1
                 while j < seq.count {
                     let b = seq[j]
@@ -976,7 +977,7 @@ public final class CharacterReader {
                     } else {
                         expected = (b >= 65 && b <= 90) ? b &+ 32 : b
                     }
-                    if input[i + j] != expected { break }
+                    if unsafe input[i + j] != expected { break }
                     j &+= 1
                 }
                 if j == seq.count { return true }
@@ -998,7 +999,7 @@ public final class CharacterReader {
             transformedFirst = (firstByte >= 65 && firstByte <= 90) ? firstByte &+ 32 : firstByte
         }
         if totalCount == 1 {
-            return input[pos...].firstIndex(of: transformedFirst) != nil
+            return unsafe input[pos...].firstIndex(of: transformedFirst) != nil
         }
         guard totalCount <= end - pos else { return false }
         if totalCount > 8 {
@@ -1016,7 +1017,7 @@ public final class CharacterReader {
         var i = pos
         let prefixCount = prefix.count
         while i <= lastStart {
-            if input[i] == transformedFirst {
+            if unsafe input[i] == transformedFirst {
                 var j = 1
                 while j < totalCount {
                     let b: UInt8 = j < prefixCount ? prefix[j] : suffix[j - prefixCount]
@@ -1026,7 +1027,7 @@ public final class CharacterReader {
                     } else {
                         expected = (b >= 65 && b <= 90) ? b &+ 32 : b
                     }
-                    if input[i + j] != expected {
+                    if unsafe input[i + j] != expected {
                         break
                     }
                     j += 1
@@ -1062,7 +1063,7 @@ public final class CharacterReader {
         if let cachedDecodedString {
             return cachedDecodedString
         }
-        let decoded = String(decoding: input, as: UTF8.self)
+        let decoded = unsafe String(decoding: input, as: UTF8.self)
         cachedDecodedString = decoded
         return decoded
     }
@@ -1094,7 +1095,7 @@ public final class CharacterReader {
         // An empty delimiter matches the current position, including EOF.
         if targetCount == 0 { return pos }
         if targetCount == 1 {
-            return input[pos...].firstIndex(of: targetUtf8[0])
+            return unsafe input[pos...].firstIndex(of: targetUtf8[0])
         }
         guard targetCount <= end - pos else { return nil }
         let lastStart = end - targetCount
@@ -1104,9 +1105,9 @@ public final class CharacterReader {
             let second = targetUtf8[1]
             var start = pos
             while start <= lastStart {
-                guard let firstCharIx = input[start...lastStart].firstIndex(of: first) else { return nil }
+                guard let firstCharIx = unsafe input[start...lastStart].firstIndex(of: first) else { return nil }
                 let nextIx = firstCharIx + 1
-                if input[nextIx] == second {
+                if unsafe input[nextIx] == second {
                     return firstCharIx
                 }
                 start = firstCharIx + 1
@@ -1119,9 +1120,9 @@ public final class CharacterReader {
             let third = targetUtf8[2]
             var start = pos
             while start <= lastStart {
-                guard let firstCharIx = input[start...lastStart].firstIndex(of: first) else { return nil }
+                guard let firstCharIx = unsafe input[start...lastStart].firstIndex(of: first) else { return nil }
                 let nextIx = firstCharIx + 1
-                if input[nextIx] == second && input[nextIx + 1] == third {
+                if unsafe input[nextIx] == second && input[nextIx + 1] == third {
                     return firstCharIx
                 }
                 start = firstCharIx + 1
@@ -1148,7 +1149,7 @@ public final class CharacterReader {
             var h = pos
             var n = 0
             while h < end {
-                if input[h] == targetUtf8[n] {
+                if unsafe input[h] == targetUtf8[n] {
                     h &+= 1
                     n &+= 1
                     if n == targetCount {
@@ -1165,12 +1166,12 @@ public final class CharacterReader {
 
         var start = pos
         while start <= lastStart {
-            guard let firstCharIx = input[start...lastStart].firstIndex(of: first) else { return nil }
+            guard let firstCharIx = unsafe input[start...lastStart].firstIndex(of: first) else { return nil }
             var current = firstCharIx + 1
             var matched = true
             var j = 1
             while j < targetCount {
-                if input[current] != targetUtf8[j] {
+                if unsafe input[current] != targetUtf8[j] {
                     matched = false
                     break
                 }
@@ -1195,22 +1196,22 @@ public final class CharacterReader {
             return slice(start, pos)
         }
         #if canImport(Darwin) || canImport(Glibc)
-        if count >= 16 {
-            guard let basePtr = input.baseAddress else {
-                return slice(start, pos)
-            }
+            if count >= 16 {
+                guard let basePtr = unsafe input.baseAddress else {
+                    return slice(start, pos)
+                }
                 @inline(__always)
                 func memchrMin(_ len: Int) -> ByteSlice {
-                    let startPtr = basePtr.advanced(by: pos)
-                    let startRaw = UnsafeRawPointer(startPtr)
-                    let pa = memchr(startPtr, Int32(a), len)
-                    let pb = (a == b) ? nil : memchr(startPtr, Int32(b), len)
+                    let startPtr = unsafe basePtr.advanced(by: pos)
+                    let startRaw = unsafe UnsafeRawPointer(startPtr)
+                    let pa = unsafe memchr(startPtr, Int32(a), len)
+                    let pb = unsafe (a == b) ? nil : memchr(startPtr, Int32(b), len)
                     var minOff = len
-                    if let pa {
+                    if let pa = unsafe pa {
                         let off = Int(bitPattern: pa) - Int(bitPattern: startRaw)
                         if off < minOff { minOff = off }
                     }
-                    if let pb {
+                    if let pb = unsafe pb {
                         let off = Int(bitPattern: pb) - Int(bitPattern: startRaw)
                         if off < minOff { minOff = off }
                     }
@@ -1233,7 +1234,7 @@ public final class CharacterReader {
                     let baseAddress = UInt(bitPattern: basePtr)
                     var i = pos
                     while i < end && ((baseAddress &+ UInt(i)) & 7) != 0 {
-                        let byte = basePtr[i]
+                        let byte = unsafe basePtr[i]
                         if byte == a || byte == b {
                             pos = i
                             return slice(start, pos)
@@ -1242,7 +1243,7 @@ public final class CharacterReader {
                     }
                     let endWord = end &- 8
                     while i <= endWord {
-                        let word = UnsafeRawPointer(basePtr.advanced(by: i)).load(as: UInt64.self)
+                        let word = unsafe UnsafeRawPointer(basePtr.advanced(by: i)).load(as: UInt64.self)
                         var hit = hasByte(word, aWord)
                         if !hit && a != b {
                             hit = hasByte(word, bWord)
@@ -1251,7 +1252,7 @@ public final class CharacterReader {
                         i &+= 8
                     }
                     while i < end {
-                        let byte = basePtr[i]
+                        let byte = unsafe basePtr[i]
                         if byte == a || byte == b {
                             pos = i
                             return slice(start, pos)
@@ -1262,10 +1263,10 @@ public final class CharacterReader {
                     return slice(start, pos)
                 }
                 return memchrMin(count)
-        }
+            }
         #endif
         while pos < end {
-            let byte = input[pos]
+            let byte = unsafe input[pos]
             if byte == a || byte == b {
                 return slice(start, pos)
             }
@@ -1282,10 +1283,10 @@ public final class CharacterReader {
             return slice(start, pos)
         }
         #if canImport(Darwin) || canImport(Glibc)
-        if count >= 64 {
-            guard let basePtr = input.baseAddress else {
-                return slice(start, pos)
-            }
+            if count >= 64 {
+                guard let basePtr = unsafe input.baseAddress else {
+                    return slice(start, pos)
+                }
                 @inline(__always)
                 func hasByte(_ word: UInt64, _ byte: UInt64) -> Bool {
                     let mask = byte &* Self.repeatedByteMask
@@ -1296,7 +1297,7 @@ public final class CharacterReader {
                 let baseAddress = UInt(bitPattern: basePtr)
                 var i = pos
                 while i < end && ((baseAddress &+ UInt(i)) & 7) != 0 {
-                    if basePtr[i] == a {
+                    if unsafe basePtr[i] == a {
                         pos = i
                         return slice(start, pos)
                     }
@@ -1304,12 +1305,12 @@ public final class CharacterReader {
                 }
                 let endWord = end &- 8
                 while i <= endWord {
-                    let word = UnsafeRawPointer(basePtr.advanced(by: i)).load(as: UInt64.self)
+                    let word = unsafe UnsafeRawPointer(basePtr.advanced(by: i)).load(as: UInt64.self)
                     if hasByte(word, aWord) { break }
                     i &+= 8
                 }
                 while i < end {
-                    if basePtr[i] == a {
+                    if unsafe basePtr[i] == a {
                         pos = i
                         return slice(start, pos)
                     }
@@ -1317,23 +1318,23 @@ public final class CharacterReader {
                 }
                 pos = end
                 return slice(start, pos)
-        }
-        if count >= 32 {
-            guard let basePtr = input.baseAddress else {
-                return slice(start, pos)
             }
-                let startPtr = basePtr.advanced(by: pos)
-                if let pa = memchr(startPtr, Int32(a), count) {
+            if count >= 32 {
+                guard let basePtr = unsafe input.baseAddress else {
+                    return slice(start, pos)
+                }
+                let startPtr = unsafe basePtr.advanced(by: pos)
+                if let pa = unsafe memchr(startPtr, Int32(a), count) {
                     let off = Int(bitPattern: pa) - Int(bitPattern: startPtr)
                     pos = start + off
                     return slice(start, pos)
                 }
                 pos = end
                 return slice(start, pos)
-        }
+            }
         #endif
         while pos < end {
-            if input[pos] == a {
+            if unsafe input[pos] == a {
                 return slice(start, pos)
             }
             pos &+= 1
@@ -1349,10 +1350,10 @@ public final class CharacterReader {
             return slice(start, pos)
         }
         #if canImport(Darwin) || canImport(Glibc)
-        if count >= 64 {
-            guard let basePtr = input.baseAddress else {
-                return slice(start, pos)
-            }
+            if count >= 64 {
+                guard let basePtr = unsafe input.baseAddress else {
+                    return slice(start, pos)
+                }
                 @inline(__always)
                 func hasByte(_ word: UInt64, _ byte: UInt64) -> Bool {
                     let mask = byte &* Self.repeatedByteMask
@@ -1365,7 +1366,7 @@ public final class CharacterReader {
                 let baseAddress = UInt(bitPattern: basePtr)
                 var i = pos
                 while i < end && ((baseAddress &+ UInt(i)) & 7) != 0 {
-                    let byte = basePtr[i]
+                    let byte = unsafe basePtr[i]
                     if byte == a || byte == b || byte == c {
                         pos = i
                         return slice(start, pos)
@@ -1374,7 +1375,7 @@ public final class CharacterReader {
                 }
                 let endWord = end &- 8
                 while i <= endWord {
-                    let word = UnsafeRawPointer(basePtr.advanced(by: i)).load(as: UInt64.self)
+                    let word = unsafe UnsafeRawPointer(basePtr.advanced(by: i)).load(as: UInt64.self)
                     var hit = hasByte(word, aWord)
                     if !hit && a != b {
                         hit = hasByte(word, bWord)
@@ -1386,7 +1387,7 @@ public final class CharacterReader {
                     i &+= 8
                 }
                 while i < end {
-                    let byte = basePtr[i]
+                    let byte = unsafe basePtr[i]
                     if byte == a || byte == b || byte == c {
                         pos = i
                         return slice(start, pos)
@@ -1395,27 +1396,27 @@ public final class CharacterReader {
                 }
                 pos = end
                 return slice(start, pos)
-        }
-        if count >= 32 {
-            guard let basePtr = input.baseAddress else {
-                return slice(start, pos)
             }
-                let startPtr = basePtr.advanced(by: pos)
-                let startRaw = UnsafeRawPointer(startPtr)
+            if count >= 32 {
+                guard let basePtr = unsafe input.baseAddress else {
+                    return slice(start, pos)
+                }
+                let startPtr = unsafe basePtr.advanced(by: pos)
+                let startRaw = unsafe UnsafeRawPointer(startPtr)
                 let len = count
-                let pa = memchr(startPtr, Int32(a), len)
-                let pb = (a == b) ? nil : memchr(startPtr, Int32(b), len)
-                let pc = (a == c || b == c) ? nil : memchr(startPtr, Int32(c), len)
+                let pa = unsafe memchr(startPtr, Int32(a), len)
+                let pb = unsafe (a == b) ? nil : memchr(startPtr, Int32(b), len)
+                let pc = unsafe (a == c || b == c) ? nil : memchr(startPtr, Int32(c), len)
                 var minOff = len
-                if let pa {
+                if let pa = unsafe pa {
                     let off = Int(bitPattern: pa) - Int(bitPattern: startRaw)
                     if off < minOff { minOff = off }
                 }
-                if let pb {
+                if let pb = unsafe pb {
                     let off = Int(bitPattern: pb) - Int(bitPattern: startRaw)
                     if off < minOff { minOff = off }
                 }
-                if let pc {
+                if let pc = unsafe pc {
                     let off = Int(bitPattern: pc) - Int(bitPattern: startRaw)
                     if off < minOff { minOff = off }
                 }
@@ -1425,10 +1426,10 @@ public final class CharacterReader {
                 }
                 pos = end
                 return slice(start, pos)
-        }
+            }
         #endif
         while pos < end {
-            let byte = input[pos]
+            let byte = unsafe input[pos]
             if byte == a || byte == b || byte == c {
                 return slice(start, pos)
             }
@@ -1445,10 +1446,10 @@ public final class CharacterReader {
             return slice(start, pos)
         }
         #if canImport(Darwin) || canImport(Glibc)
-        if count >= 64 {
-            guard let basePtr = input.baseAddress else {
-                return slice(start, pos)
-            }
+            if count >= 64 {
+                guard let basePtr = unsafe input.baseAddress else {
+                    return slice(start, pos)
+                }
                 @inline(__always)
                 func hasByte(_ word: UInt64, _ byte: UInt64) -> Bool {
                     let mask = byte &* Self.repeatedByteMask
@@ -1462,7 +1463,7 @@ public final class CharacterReader {
                 let baseAddress = UInt(bitPattern: basePtr)
                 var i = pos
                 while i < end && ((baseAddress &+ UInt(i)) & 7) != 0 {
-                    let byte = basePtr[i]
+                    let byte = unsafe basePtr[i]
                     if byte == a || byte == b || byte == c || byte == d {
                         pos = i
                         return slice(start, pos)
@@ -1471,7 +1472,7 @@ public final class CharacterReader {
                 }
                 let endWord = end &- 8
                 while i <= endWord {
-                    let word = UnsafeRawPointer(basePtr.advanced(by: i)).load(as: UInt64.self)
+                    let word = unsafe UnsafeRawPointer(basePtr.advanced(by: i)).load(as: UInt64.self)
                     var hit = hasByte(word, aWord)
                     if !hit && a != b {
                         hit = hasByte(word, bWord)
@@ -1486,7 +1487,7 @@ public final class CharacterReader {
                     i &+= 8
                 }
                 while i < end {
-                    let byte = basePtr[i]
+                    let byte = unsafe basePtr[i]
                     if byte == a || byte == b || byte == c || byte == d {
                         pos = i
                         return slice(start, pos)
@@ -1495,32 +1496,32 @@ public final class CharacterReader {
                 }
                 pos = end
                 return slice(start, pos)
-        }
-        if count >= 32 {
-            guard let basePtr = input.baseAddress else {
-                return slice(start, pos)
             }
-                let startPtr = basePtr.advanced(by: pos)
-                let startRaw = UnsafeRawPointer(startPtr)
+            if count >= 32 {
+                guard let basePtr = unsafe input.baseAddress else {
+                    return slice(start, pos)
+                }
+                let startPtr = unsafe basePtr.advanced(by: pos)
+                let startRaw = unsafe UnsafeRawPointer(startPtr)
                 let len = count
-                let pa = memchr(startPtr, Int32(a), len)
-                let pb = (a == b) ? nil : memchr(startPtr, Int32(b), len)
-                let pc = (a == c || b == c) ? nil : memchr(startPtr, Int32(c), len)
-                let pd = (a == d || b == d || c == d) ? nil : memchr(startPtr, Int32(d), len)
+                let pa = unsafe memchr(startPtr, Int32(a), len)
+                let pb = unsafe (a == b) ? nil : memchr(startPtr, Int32(b), len)
+                let pc = unsafe (a == c || b == c) ? nil : memchr(startPtr, Int32(c), len)
+                let pd = unsafe (a == d || b == d || c == d) ? nil : memchr(startPtr, Int32(d), len)
                 var minOff = len
-                if let pa {
+                if let pa = unsafe pa {
                     let off = Int(bitPattern: pa) - Int(bitPattern: startRaw)
                     if off < minOff { minOff = off }
                 }
-                if let pb {
+                if let pb = unsafe pb {
                     let off = Int(bitPattern: pb) - Int(bitPattern: startRaw)
                     if off < minOff { minOff = off }
                 }
-                if let pc {
+                if let pc = unsafe pc {
                     let off = Int(bitPattern: pc) - Int(bitPattern: startRaw)
                     if off < minOff { minOff = off }
                 }
-                if let pd {
+                if let pd = unsafe pd {
                     let off = Int(bitPattern: pd) - Int(bitPattern: startRaw)
                     if off < minOff { minOff = off }
                 }
@@ -1530,10 +1531,10 @@ public final class CharacterReader {
                 }
                 pos = end
                 return slice(start, pos)
-        }
+            }
         #endif
         while pos < end {
-            let byte = input[pos]
+            let byte = unsafe input[pos]
             if byte == a || byte == b || byte == c || byte == d {
                 return slice(start, pos)
             }
@@ -1544,7 +1545,7 @@ public final class CharacterReader {
 
     @inline(__always)
     public func advanceAsciiWhitespace() {
-        while pos < end && input[pos].isWhitespace {
+        while unsafe pos < end && input[pos].isWhitespace {
             pos &+= 1
         }
     }
@@ -1563,7 +1564,7 @@ public final class CharacterReader {
         var i = pos
         let scanEnd = min(end, pos + 16)
         while i < scanEnd {
-            let b = input[i]
+            let b = unsafe input[i]
             if b == TokeniserStateVars.ampersandByte || b == TokeniserStateVars.lessThanByte || b == TokeniserStateVars.nullByte { // &, <, null
                 pos = i
                 return slice(start, pos)
@@ -1577,10 +1578,10 @@ public final class CharacterReader {
 
         let remaining = end - pos
         #if canImport(Darwin) || canImport(Glibc)
-        if remaining >= 64 {
-            guard let basePtr = input.baseAddress else {
-                return slice(start, pos)
-            }
+            if remaining >= 64 {
+                guard let basePtr = unsafe input.baseAddress else {
+                    return slice(start, pos)
+                }
                 @inline(__always)
                 func hasByte(_ word: UInt64, _ byte: UInt64) -> Bool {
                     let mask = byte &* Self.repeatedByteMask
@@ -1593,10 +1594,8 @@ public final class CharacterReader {
                 let baseAddress = UInt(bitPattern: basePtr)
                 var i = pos
                 while i < end && ((baseAddress &+ UInt(i)) & 7) != 0 {
-                    let byte = basePtr[i]
-                    if byte == TokeniserStateVars.ampersandByte ||
-                        byte == TokeniserStateVars.lessThanByte ||
-                        byte == TokeniserStateVars.nullByte {
+                    let byte = unsafe basePtr[i]
+                    if byte == TokeniserStateVars.ampersandByte || byte == TokeniserStateVars.lessThanByte || byte == TokeniserStateVars.nullByte {
                         pos = i
                         return slice(start, pos)
                     }
@@ -1604,15 +1603,13 @@ public final class CharacterReader {
                 }
                 let endWord = end &- 8
                 while i <= endWord {
-                    let word = UnsafeRawPointer(basePtr.advanced(by: i)).load(as: UInt64.self)
+                    let word = unsafe UnsafeRawPointer(basePtr.advanced(by: i)).load(as: UInt64.self)
                     if hasByte(word, aWord) || hasByte(word, bWord) || hasByte(word, cWord) { break }
                     i &+= 8
                 }
                 while i < end {
-                    let byte = basePtr[i]
-                    if byte == TokeniserStateVars.ampersandByte ||
-                        byte == TokeniserStateVars.lessThanByte ||
-                        byte == TokeniserStateVars.nullByte {
+                    let byte = unsafe basePtr[i]
+                    if byte == TokeniserStateVars.ampersandByte || byte == TokeniserStateVars.lessThanByte || byte == TokeniserStateVars.nullByte {
                         pos = i
                         return slice(start, pos)
                     }
@@ -1620,26 +1617,26 @@ public final class CharacterReader {
                 }
                 pos = end
                 return slice(start, pos)
-        }
-        if remaining >= 16 {
-            guard let basePtr = input.baseAddress else {
-                return slice(start, pos)
             }
-                let startPtr = basePtr.advanced(by: pos)
-                let startRaw = UnsafeRawPointer(startPtr)
+            if remaining >= 16 {
+                guard let basePtr = unsafe input.baseAddress else {
+                    return slice(start, pos)
+                }
+                let startPtr = unsafe basePtr.advanced(by: pos)
+                let startRaw = unsafe UnsafeRawPointer(startPtr)
                 let len = end - pos
                 var minOff = len
-                let pa = memchr(startPtr, Int32(TokeniserStateVars.ampersandByte), len) // &
-                let pb = memchr(startPtr, Int32(TokeniserStateVars.lessThanByte), len) // <
-                if let pa {
+                let pa = unsafe memchr(startPtr, Int32(TokeniserStateVars.ampersandByte), len)
+                let pb = unsafe memchr(startPtr, Int32(TokeniserStateVars.lessThanByte), len)
+                if let pa = unsafe pa {
                     let off = Int(bitPattern: pa) - Int(bitPattern: startRaw)
                     if off < minOff { minOff = off }
                 }
-                if let pb {
+                if let pb = unsafe pb {
                     let off = Int(bitPattern: pb) - Int(bitPattern: startRaw)
                     if off < minOff { minOff = off }
                 }
-                if let pc = memchr(startPtr, Int32(TokeniserStateVars.nullByte), len) {
+                if let pc = unsafe memchr(startPtr, Int32(TokeniserStateVars.nullByte), len) {
                     let off = Int(bitPattern: pc) - Int(bitPattern: startRaw)
                     if off < minOff { minOff = off }
                 }
@@ -1649,12 +1646,11 @@ public final class CharacterReader {
                 }
                 pos = end
                 return slice(start, pos)
-        }
-        // No mid-tier memchr: default to scalar loop for short remaining spans.
+            }
         #endif
 
         while pos < end {
-            let b = input[pos]
+            let b = unsafe input[pos]
             if b == TokeniserStateVars.ampersandByte || b == TokeniserStateVars.lessThanByte || b == TokeniserStateVars.nullByte { // &, <, null
                 return slice(start, pos)
             }
@@ -1733,12 +1729,12 @@ public final class CharacterReader {
     @inline(__always)
     func consumeTagNameWithUppercaseFlagSlice() -> (ByteSlice, Bool) {
         // Fast path for ASCII tag names
-        if pos < end && input[pos] < Self.asciiUpperLimitByte {
+        if unsafe pos < end && input[pos] < Self.asciiUpperLimitByte {
             let start = pos
             var i = pos
             var hasUppercase = false
             while i < end {
-                let b = input[i]
+                let b = unsafe input[i]
                 if b >= Self.asciiUpperLimitByte {
                     let slice: ByteSlice = consumeToAnySlice(CharacterReader.tagNameTerminators)
                     return (slice, Attributes.containsAsciiUppercase(slice))
@@ -1762,11 +1758,11 @@ public final class CharacterReader {
 
     func consumeAttributeNameSlice() -> ByteSlice {
         // Fast path for ASCII attribute names
-        if pos < end && input[pos] < Self.asciiUpperLimitByte {
+        if unsafe pos < end && input[pos] < Self.asciiUpperLimitByte {
             let start = pos
             var i = pos
             while i < end {
-                let b = input[i]
+                let b = unsafe input[i]
                 if b >= Self.asciiUpperLimitByte {
                     return consumeToAnySlice(TokeniserStateVars.attributeNameChars)
                 }
@@ -1787,7 +1783,7 @@ public final class CharacterReader {
     func consumeAttributeValueUnquotedSlice() -> ByteSlice {
         let start = pos
         while pos < end {
-            let byte = input[pos]
+            let byte = unsafe input[pos]
             if CharacterReader.attributeValueUnquotedDelims[Int(byte)] {
                 return slice(start, pos)
             }

@@ -5,7 +5,7 @@
 //  Created by Nabil Chatbi on 29/09/16.
 //
 
-import Foundation
+public import Foundation
 
 // Selector result cache:
 // - Segmented LRU (probationary/protected) to favor items reused at least twice.
@@ -905,7 +905,7 @@ open class Element: Node {
     public func appendChild(_ child: Node) throws -> Element {
         // was - Node#addChildren(child). short-circuits an array create and a loop.
         let isBulkBuilding = isInBulkBuild()
-        if isBulkBuilding, child._parentNode == nil && child._detachedParentNode == nil {
+        if isBulkBuilding, unsafe child._parentNode == nil && child._detachedParentNode == nil {
             // Fast path for parser-owned nodes during bulk build.
             child.setParentNodeBulk(self)
         } else {
@@ -2737,9 +2737,9 @@ open class Element: Node {
             // Equal-length attributes can still contain multiple classes or
             // surrounding whitespace. An escaped class identifier must never
             // match that entire class list as though it were one token.
-            return classAttr.withUnsafeBytes { bytes in
+            return unsafe classAttr.withUnsafeBytes { bytes in
                 for i in bytes.indices {
-                    let byte = bytes[i]
+                    let byte = unsafe bytes[i]
                     if StringUtil.isAsciiWhitespaceByte(byte) ||
                         Attributes.asciiLowercase(byte) != Attributes.asciiLowercase(className[i]) {
                         return false
@@ -3364,11 +3364,11 @@ internal extension Element {
 
     // Class tokens use HTML ASCII whitespace; U+000B is part of a token.
     private static func trimClassWhitespace(_ bytes: ByteSlice) -> ByteSlice {
-        return bytes.withUnsafeBytes { buffer in
+        return unsafe bytes.withUnsafeBytes { buffer in
             var start = 0
             var end = buffer.count
-            while start < end, StringUtil.isAsciiWhitespaceByte(buffer[start]) { start += 1 }
-            while start < end, StringUtil.isAsciiWhitespaceByte(buffer[end - 1]) { end -= 1 }
+            while start < end, unsafe StringUtil.isAsciiWhitespaceByte(buffer[start]) { start += 1 }
+            while start < end, unsafe StringUtil.isAsciiWhitespaceByte(buffer[end - 1]) { end -= 1 }
             return bytes[start..<end]
         }
     }

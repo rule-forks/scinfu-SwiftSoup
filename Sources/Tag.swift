@@ -115,7 +115,7 @@ open class Tag: Hashable, @unchecked Sendable {
     #endif
 
     private final class UnknownTagCache: @unchecked Sendable {
-        let lock = Mutex()
+        let lock = NSLock()
         var tags: [Array<UInt8>: Tag] = [:]
         var selfClosingTags: [Array<UInt8>: Tag] = [:]
     }

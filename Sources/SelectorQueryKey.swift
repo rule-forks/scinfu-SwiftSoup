@@ -20,12 +20,12 @@ struct SelectorQueryKey: Hashable, Sendable {
         let utf8 = query.utf8
         hasher.combine(utf8.count)
         let hashed = utf8.withContiguousStorageIfAvailable { buffer in
-            hasher.combine(bytes: UnsafeRawBufferPointer(buffer))
+            unsafe hasher.combine(bytes: UnsafeRawBufferPointer(buffer))
             return true
         }
         if hashed == nil {
             let bytes = Array(utf8)
-            bytes.withUnsafeBytes { hasher.combine(bytes: $0) }
+            bytes.withUnsafeBytes { unsafe hasher.combine(bytes: $0) }
         }
     }
 }
