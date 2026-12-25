@@ -4,6 +4,8 @@ extension Standard.Page {
         package let depth: Int
         package let content: Content
         package let opening: Range<Int>?
+        package let extent: Range<Int>?
+        package let isBogus: Bool
         package internal(set) var source: Range<Int>?
     }
 }

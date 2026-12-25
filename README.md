@@ -71,6 +71,27 @@ The public API is the same. What differs is how incorrect or unusual HTML is rea
 
 For a file that is really XML, such as one that closes tags with a slash, use `Parser.xmlParser()`.
 
+`Tests/Same Input` gives this package and SwiftSoup the same pages, selectors, edits and XML documents, made from a seed, and compares what comes out (`rule codes fork input`, which also runs in this package's check). Each difference it finds has one of these causes, under the row above:
+
+- input `a slash at the end of a tag`: row 1.
+- input `a title or textarea without an end tag`: row 2.
+- input `a noscript element`: row 3.
+- input `a select element`: row 4, also where a fragment is read inside `<select>` or HTML is added to one.
+- input `a carriage return`: row 5.
+- input `a comment that starts with three hyphens`: row 6.
+- input `a null character`: row 7; in a comment or an attribute it becomes U+FFFD.
+- input `an attribute name in capitals`: row 8, also where a second `<body>` or a broken tag adds `Class` or `HREF`, which the original keeps in capitals.
+- input `a second html or body tag`: row 11, its attributes join the first one's as the standard says.
+- input `a frameset tag`: row 11.
+- input `an image tag`: row 11.
+- input `a character reference that names no character`: row 11, such as `&#0;`, which gives U+FFFD.
+- input `white space before the body`: row 11, the standard drops it or keeps it in the head.
+- input `markup that breaks the rules of HTML`: row 11, such as an element without its end tag, text in a table, or a block inside `<a>` or `<nobr>`.
+- input `text at the end of the page`: row 13, text with `<` or `&` that runs to the end is written anew.
+- input `a page written back as its source has it`: row 13.
+
+Rows 9, 10 and 12 have no input: a program reaches neither the inside of the parser nor the messages of the parse errors through the public API.
+
 These tests of the original fail because of rows 1 to 10. No expectation in them is changed. No test of the original covers rows 11 to 13.
 
 - test `SwiftSoupTests.DocumentTest.testHtmlAndXmlSyntax`: a slash does not close an HTML tag (row 1).

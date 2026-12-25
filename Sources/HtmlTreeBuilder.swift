@@ -191,7 +191,7 @@ extension HtmlTreeBuilder {
     private func place(_ node: Node, as found: Standard.Page.Node) {
         if let range = found.source {
             node.setSourceRange(SourceRange(start: range.lowerBound + skipped, end: range.upperBound + skipped), complete: true)
-        } else if found.opening == nil {
+        } else if found.opening == nil, !found.isBogus {
             node.sourceRangeDirty = true
         }
         if fragmentParsing, !(node is Element) { node.sourceRangeDirty = true }
@@ -215,7 +215,7 @@ extension HtmlTreeBuilder {
             return Comment(Array(data.utf8), baseUri)
 
         case .doctype(let name, let publicID, let systemID):
-            let key = found.source.flatMap { keyword(in: $0, after: name) }
+            let key = found.extent.flatMap { keyword(in: $0, after: name) }
             return DocumentType(settings.normalizeTag(Array(name.utf8)), key, Array(publicID.utf8), Array(systemID.utf8), baseUri)
         }
     }

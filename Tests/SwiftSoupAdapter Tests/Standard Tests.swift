@@ -71,6 +71,17 @@ import Testing
         #expect(sources("<p>a\0b</p>").last == "-")
     }
 
+    @Test func `a bogus comment has no source of its own and a doctype that breaks off keeps its extent`() {
+        for text in ["<p></ a></p>", "<p><!x></p>", "<p><?a?></p>"] {
+            let nodes = page(text).nodes
+            #expect(nodes.contains { $0.isBogus && $0.source == nil }, "\(text)")
+            #expect(sources(text).contains(text), "\(text)")
+        }
+        let doctype = page("<!DOCTYPE html PUBLIC \"a").nodes.first
+        #expect(doctype?.source == nil)
+        #expect(doctype?.extent != nil)
+    }
+
     @Test func `what the end of the input breaks off has no source`() {
         for text in ["<", "&amp", "</", "<!--a", "<!--a>", "<!--", "</ a", "<?a"] {
             #expect(sources("<i>" + text).last == "-", "\(text)")

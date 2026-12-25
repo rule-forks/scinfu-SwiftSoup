@@ -87,6 +87,8 @@ extension Standard.Page.Reader {
     ) {
         var opening: Range<Int>?
         var whole: Range<Int>?
+        var extent: Range<Int>?
+        var isBogus = false
         switch position {
         case .tags(let tags)?:
             opening = tags.opening
@@ -106,7 +108,9 @@ extension Standard.Page.Reader {
 
         case .whole(let range)?:
             order.open([range.lowerBound])
-            whole = isFinished(range) ? range : nil
+            extent = range
+            if case .comment = content { isBogus = !source[range].starts(with: "<!--".utf8) }
+            whole = !isBogus && isFinished(range) ? range : nil
 
         case nil:
             order.open([])
@@ -117,7 +121,15 @@ extension Standard.Page.Reader {
         }
         let depth = (parent.map { page.nodes[$0].depth } ?? 0) + 1
         page.nodes.append(
-            Standard.Page.Node(parent: parent, depth: depth, content: content, opening: opening, source: whole)
+            Standard.Page.Node(
+                parent: parent,
+                depth: depth,
+                content: content,
+                opening: opening,
+                extent: extent,
+                isBogus: isBogus,
+                source: whole
+            )
         )
     }
 
