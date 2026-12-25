@@ -26,7 +26,7 @@ import Testing
     }
 
     func page(_ text: String) -> Standard.Page {
-        Standard.page(text, in: nil, recordsFaults: false)
+        Standard.page(text, Array(text.utf8), recordsFaults: false, in: nil)
     }
 
     func sources(_ text: String) -> [String] {

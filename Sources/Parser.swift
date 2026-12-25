@@ -34,7 +34,9 @@ public class Parser {
 	}
     
     public func parseInput(_ html: String, _ baseUri: String) throws -> Document {
-        return try parseInput(html.utf8Array, baseUri.utf8Array)
+        guard let builder = _treeBuilder as? HtmlTreeBuilder else { return try parseInput(html.utf8Array, baseUri.utf8Array) }
+        _errors = isTrackErrors() ? ParseErrorList.tracking(_maxErrors) : ParseErrorList.noTracking()
+        return try builder.parse(html, baseUri.utf8Array, _errors, _settings)
     }
     
     public func parseInput(_ html: [UInt8], _ baseUri: String) throws -> Document {
@@ -125,7 +127,8 @@ public class Parser {
     }
     
     public static func parse(_ html: String, _ baseUri: String) throws -> Document {
-        return try parse(html.utf8Array, baseUri.utf8Array)
+        let treeBuilder = HtmlTreeBuilder()
+        return try treeBuilder.parse(html, baseUri.utf8Array, ParseErrorList.noTracking(), treeBuilder.defaultSettings())
     }
 
     public static func parse(_ data: Data, _ baseUri: [UInt8]) throws -> Document {

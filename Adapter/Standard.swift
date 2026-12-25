@@ -1,6 +1,7 @@
 @_implementationOnly import WHATWG_DOM
 @_implementationOnly import WHATWG_DOM_Forest
 @_implementationOnly import WHATWG_HTML
+@_implementationOnly import WHATWG_HTML_Named_Character_References
 @_implementationOnly import WHATWG_HTML_Tokenizer
 @_implementationOnly import WHATWG_HTML_Tree
 
@@ -8,8 +9,8 @@ package enum Standard {}
 
 extension Standard {
     package static func references(terminated: Bool) -> [(name: Substring, scalars: [Unicode.Scalar])] {
-        WHATWG.HTML.Tokenizer.Reference.names.filter { $0.hasSuffix(";") == terminated }.map { name in
-            let characters = WHATWG.HTML.Tokenizer.Reference.characters(named: name) ?? ""
+        WHATWG.HTML.NamedCharacterReference.names.filter { $0.hasSuffix(";") == terminated }.map { name in
+            let characters = WHATWG.HTML.NamedCharacterReference.characters(named: name) ?? ""
             return (terminated ? name.dropLast() : name[...], Array(characters.unicodeScalars))
         }
     }
@@ -36,11 +37,16 @@ extension Standard {
 }
 
 extension Standard {
-    package static func page(_ text: String, in context: Context?, recordsFaults: Bool) -> Page {
+    package static func page(
+        _ text: String,
+        _ source: [UInt8],
+        recordsFaults: Bool,
+        in context: Context?
+    ) -> Page {
         let parser = WHATWG.HTML.Parser(faults: recordsFaults ? .recorded : .ignored, positions: .recorded)
         guard let context else {
             let document = parser.document(text)
-            var reader = Page.Reader(document.tree, document.positions, Array(text.utf8))
+            var reader = Page.Reader(document.tree, document.positions, source)
             reader.read(in: document.node, forms: document.forms)
             if case .document(let properties) = document.tree.forest[document.node] {
                 reader.page.mode = mode(properties.mode)
@@ -53,7 +59,7 @@ extension Standard {
         tree.forest.set(mode(context.mode), of: document)
         let node = place(context, in: document, of: &tree)
         guard let fragment = try? parser.fragment(text, in: node, of: &tree) else { return Page() }
-        var reader = Page.Reader(tree, fragment.positions, Array(text.utf8))
+        var reader = Page.Reader(tree, fragment.positions, source)
         reader.read(in: fragment.node, forms: fragment.forms)
         reader.page.mode = context.mode
         reader.page.faults = fragment.faults.map(fault)

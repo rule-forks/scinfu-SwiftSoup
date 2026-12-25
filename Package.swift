@@ -26,6 +26,7 @@ let package = Package(
                 .product(name: "WHATWG DOM", package: "whatwg-dom"),
                 .product(name: "WHATWG DOM Forest", package: "whatwg-dom"),
                 .product(name: "WHATWG HTML", package: "whatwg-html"),
+                .product(name: "WHATWG HTML Named Character References", package: "whatwg-html"),
                 .product(name: "WHATWG HTML Tokenizer", package: "whatwg-html"),
                 .product(name: "WHATWG HTML Tree", package: "whatwg-html"),
             ],

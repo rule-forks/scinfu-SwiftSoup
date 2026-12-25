@@ -7,7 +7,7 @@
 extension Standard.Page {
     @_implementationOnly struct Reader {
         let tree: WHATWG.HTML.Tree
-        let positions: [WHATWG.DOM.Node: WHATWG.HTML.Position]
+        let positions: WHATWG.DOM.Node.Table<WHATWG.HTML.Position>
         let source: [UInt8]
         var page = Standard.Page()
         var places: [WHATWG.DOM.Node: Int] = [:]
@@ -16,7 +16,7 @@ extension Standard.Page {
 }
 
 extension Standard.Page.Reader {
-    init(_ tree: WHATWG.HTML.Tree, _ positions: [WHATWG.DOM.Node: WHATWG.HTML.Position], _ source: [UInt8]) {
+    init(_ tree: WHATWG.HTML.Tree, _ positions: WHATWG.DOM.Node.Table<WHATWG.HTML.Position>, _ source: [UInt8]) {
         self.tree = tree
         self.positions = positions
         self.source = source
@@ -202,7 +202,8 @@ extension Standard.Page.Reader {
             return Standard.Page.Attribute(
                 name: attribute.name.qualified,
                 value: place != nil && place?.value == nil ? nil : attribute.value,
-                spelling: place?.name
+                spelling: place?.name,
+                place: place?.value
             )
         }
         let space: Standard.Space =

@@ -11,8 +11,8 @@ Code that is written against the original builds against this package when its m
 | The original's name | What gives it here |
 |---|---|
 | Reading HTML: `SwiftSoup.parse`, `parseBodyFragment`, `Parser.htmlParser()` | `WHATWG.HTML.Parser` of whatwg-html, with the place of each node in the source |
-| `Entities`: the named character references of `EscapeMode.base` and `EscapeMode.extended` | `WHATWG.HTML.Tokenizer.Reference` of whatwg-html |
-| The character that a numeric reference such as `&#128;` stands for | The same type, `character(numbered:)` |
+| `Entities`: the named character references of `EscapeMode.base` and `EscapeMode.extended` | `WHATWG.HTML.NamedCharacterReference` of whatwg-html |
+| The character that a numeric reference such as `&#128;` stands for | `WHATWG.HTML.Tokenizer.Reference.character(numbered:)` of whatwg-html |
 | `Document.quirksMode()`, as the doctype decides it | `WHATWG.HTML.Token.Doctype.mode` of whatwg-html |
 | The locks | `NSLock` of Foundation |
 | `Document`, `Element`, `Node` and the other classes of the tree, the XML parser, the selectors, `Cleaner` and `Whitelist` | The original's code |

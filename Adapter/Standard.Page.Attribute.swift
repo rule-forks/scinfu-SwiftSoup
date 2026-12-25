@@ -3,5 +3,6 @@ extension Standard.Page {
         package let name: String
         package let value: String?
         package let spelling: Range<Int>?
+        package let place: Range<Int>?
     }
 }

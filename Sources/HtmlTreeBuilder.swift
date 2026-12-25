@@ -12,7 +12,9 @@ internal import SwiftSoupAdapter
 class HtmlTreeBuilder: TreeBuilder {
 
     private var source: [UInt8] = []
+    private var storage: ByteStorage = ByteSlice.emptyStorage
     private var skipped: Int = 0
+    private var given: String?
     private var contextElement: Element?
     private var fragmentParsing: Bool = false
 
@@ -43,13 +45,17 @@ class HtmlTreeBuilder: TreeBuilder {
     }
 
     override public func runParser() throws {
-        let text = String(decoding: source.dropFirst(skipped), as: UTF8.self)
+        let text =
+            if let given, skipped == 0 { given } else { String(decoding: source.dropFirst(skipped), as: UTF8.self) }
+        given = nil
         if text.utf8.count != source.count - skipped {
             source = Array(text.utf8)
             skipped = 0
             if tracksSourceRanges { doc.sourceBuffer = SourceBuffer(source, parsedAsXml: false) }
         }
-        let page = Standard.page(text, in: context(), recordsFaults: tracksErrors)
+        storage = doc.sourceBuffer?.storage ?? ByteStorage(array: source)
+        let bytes = skipped == 0 ? source : Array(source.dropFirst(skipped))
+        let page = Standard.page(text, bytes, recordsFaults: tracksErrors, in: context())
         for fault in page.faults where errors.canAddError() {
             errors.add(ParseError(fault.offset + skipped, fault.name))
         }
@@ -66,6 +72,11 @@ extension HtmlTreeBuilder {
         contextElement = nil
         fragmentParsing = false
         currentToken = nil
+    }
+
+    func parse(_ text: String, _ baseUri: [UInt8], _ errors: ParseErrorList, _ settings: ParseSettings) throws -> Document {
+        given = text
+        return try parse(text.utf8Array, baseUri, errors, settings)
     }
 
     func isFragmentParsing() -> Bool {
@@ -137,7 +148,7 @@ extension HtmlTreeBuilder {
             let node = try make(found, in: parent)
             if tracksSourceRanges { place(node, as: found) }
             attach(node, to: parent)
-            (node as? Element)?.markQueryIndexesDirty(mayChangeBase: false)
+            if !isBulkBuilding { (node as? Element)?.markQueryIndexesDirty(mayChangeBase: false) }
             nodes.append(node)
             if !tracksSourceRanges { node.attributes?.ensureMaterialized() }
             if base == nil, let element = node as? Element, element.isHTMLBase, element.hasAttr(UTF8Arrays.href),
@@ -192,7 +203,7 @@ extension HtmlTreeBuilder {
             return try make(element, found.opening)
 
         case .text(let text):
-            let slice = ByteSlice.fromArray(Array(text.utf8))
+            let slice = slice(text, at: found.source)
             if let element = parent as? Element, element.namespace() == .html,
                 element._tag.tagId == .script || element._tag.tagId == .style
             {
@@ -207,6 +218,20 @@ extension HtmlTreeBuilder {
             let key = found.source.flatMap { keyword(in: $0, after: name) }
             return DocumentType(settings.normalizeTag(Array(name.utf8)), key, Array(publicID.utf8), Array(systemID.utf8), baseUri)
         }
+    }
+
+    private func slice(_ text: String, at place: Range<Int>?) -> ByteSlice {
+        if let place, !place.isEmpty, place.count == text.utf8.count {
+            let slice = ByteSlice(storage: storage, start: place.lowerBound + skipped, end: place.upperBound + skipped)
+            let isSame = unsafe slice.withUnsafeBytes { left in
+                text.utf8.span.withUnsafeBytes { right in
+                    guard let left = left.baseAddress, let right = right.baseAddress else { return false }
+                    return unsafe memcmp(left, right, place.count) == 0
+                }
+            }
+            if isSame { return slice }
+        }
+        return ByteSlice.fromArray(Array(text.utf8))
     }
 
     private func keyword(in range: Range<Int>, after name: String) -> [UInt8]? {
@@ -264,15 +289,15 @@ extension HtmlTreeBuilder {
         let keepsSpelling = usesOwnSettings || settings.preservesAttributeCase()
         let made = Attributes(
             pendingAttributes: attributes.map { attribute in
-                var name = Array(attribute.name.utf8)
+                var name = slice(attribute.name, at: attribute.spelling)
                 if keepsSpelling, space == .html, let spelling = attribute.spelling {
-                    name = Array(source[(spelling.lowerBound + skipped)..<(spelling.upperBound + skipped)])
+                    name = ByteSlice(storage: storage, start: spelling.lowerBound + skipped, end: spelling.upperBound + skipped)
                 }
                 return Attributes.PendingAttribute(
-                    nameSlice: nil,
-                    nameBytes: name,
+                    nameSlice: name,
+                    nameBytes: nil,
                     hasUppercase: name.contains { $0 >= 65 && $0 <= 90 },
-                    value: attribute.value.map { $0.isEmpty ? .empty : .bytes(Array($0.utf8)) } ?? .none
+                    value: attribute.value.map { $0.isEmpty ? .empty : .slice(slice($0, at: attribute.place)) } ?? .none
                 )
             }
         )
