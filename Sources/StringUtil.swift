@@ -1146,7 +1146,7 @@ open class StringUtil {
             var hasWhitespace = false
             var k = 0
             while k < count {
-                let b = basePtr[k]
+                let b = unsafe basePtr[k]
                 if b == TokeniserStateVars.spaceByte || (b >= TokeniserStateVars.tabByte && b <= TokeniserStateVars.carriageReturnByte) {
                     hasWhitespace = true
                     break
@@ -1154,7 +1154,7 @@ open class StringUtil {
                 k &+= 1
             }
             if !hasWhitespace {
-                accum.write(contentsOf: basePtr, count: count)
+                unsafe accum.write(contentsOf: basePtr, count: count)
                 lastWasWhite = false
                 return
             }
