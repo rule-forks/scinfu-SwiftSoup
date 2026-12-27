@@ -196,7 +196,7 @@ extension Standard.Page.Reader {
         case .text(let text), .section(let text): .text(text)
         case .comment(let data): .comment(data)
         case .instruction: .comment(instruction(at: positions[node]))
-        case .document, .fragment: nil
+        case .document, .fragment, nil: nil
         }
     }
 

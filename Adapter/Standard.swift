@@ -56,9 +56,14 @@ extension Standard {
         }
         var tree = WHATWG.HTML.Tree()
         let document = tree.forest.create(WHATWG.DOM.Document(.html))
-        tree.forest.set(mode(context.mode), of: document)
-        let node = place(context, in: document, of: &tree)
-        guard let fragment = try? parser.fragment(text, in: node, of: &tree) else { return Page() }
+        let fragment: WHATWG.HTML.Fragment
+        do throws(WHATWG.DOM.Error) {
+            try tree.forest.set(mode(context.mode), of: document)
+            let node = try place(context, in: document, of: &tree)
+            fragment = try parser.fragment(text, in: node, of: &tree)
+        } catch {
+            return Page()
+        }
         var reader = Page.Reader(tree, fragment.positions, source)
         reader.read(in: fragment.node, forms: fragment.forms)
         reader.page.mode = context.mode
@@ -70,7 +75,7 @@ extension Standard {
         _ context: Context,
         in document: WHATWG.DOM.Node,
         of tree: inout WHATWG.HTML.Tree
-    ) -> WHATWG.DOM.Node {
+    ) throws(WHATWG.DOM.Error) -> WHATWG.DOM.Node {
         let namespace: WHATWG.DOM.Namespace =
             switch context.space {
             case .html: .html
@@ -80,14 +85,14 @@ extension Standard {
         let attributes = context.encoding.map {
             [WHATWG.DOM.Attribute(WHATWG.DOM.Name(local: "encoding"), $0)]
         }
-        let node = tree.forest.create(
+        let node = try tree.forest.create(
             WHATWG.DOM.Name(local: context.name, namespace: namespace),
             attributes ?? [],
             in: document
         )
         guard context.isInForm else { return node }
-        let form = tree.forest.create(WHATWG.DOM.Name(local: "form", namespace: .html), in: document)
-        try? tree.forest.insert(node, before: nil, in: form)
+        let form = try tree.forest.create(WHATWG.DOM.Name(local: "form", namespace: .html), in: document)
+        try tree.forest.insert(node, before: nil, in: form)
         return node
     }
 
