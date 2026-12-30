@@ -1,8 +1,8 @@
 # scinfu-SwiftSoup
 
-Building this package gives a work under the AGPL 3.0 (`LICENSE`) or under rule.codes' commercial licence, sold at https://rule.codes.
+A fork of [scinfu/SwiftSoup](https://github.com/scinfu/SwiftSoup) 2.15.1: its API over rule.codes' packages. Not affiliated with scinfu.
 
-A fork of `scinfu/SwiftSoup`. Not affiliated with `scinfu`.
+The original is the work of scinfu, under the MIT licence, and is available at the link above. Its code in this fork keeps that licence and its notice (`LICENSE-MIT`). rule.codes' own code is under the AGPL 3.0 only, so the package as a whole is under the AGPL 3.0 (`LICENSE`), or under the [commercial licence](https://rule.codes/licence), which is not on sale yet.
 
 The API of Nabil Chatbi's [SwiftSoup](https://github.com/scinfu/SwiftSoup) 2.15.1, over the HTML parser of rule.codes' [whatwg-html](https://github.com/rule-codes/whatwg-html).
 
@@ -125,6 +125,11 @@ These tests of the original fail because of rows 1 to 10. No expectation in them
 
 `Tests/SwiftSoupTests/RemovedParser.swift` is this fork's own: it declares the members that are gone, so that these six files compile and their other tests run. A test that calls one of them fails.
 
+## Notice
+
+The names, the tests, `CHANGELOG.md` and the code marked above as the original's are under the MIT licence of Jonathan Hedley (jsoup) and Nabil Chatbi (the Swift port), in `LICENSE-MIT`. `Sources/LRUCache.swift` is Nick Lockwood's, under the MIT licence too. Each file that comes from the original keeps its header.
+
 ## License
 
-This package's own code is under AGPL 3.0 only, in `LICENSE`. rule.codes sells a commercial licence for it at https://rule.codes. The names, the tests, `CHANGELOG.md` and the code marked above as the original's are under the MIT licence of Jonathan Hedley (jsoup) and Nabil Chatbi (the Swift port), in `LICENSE-MIT`. `Sources/LRUCache.swift` is Nick Lockwood's, under the MIT licence too. Each file that comes from the original keeps its header.
+- rule.codes' own code: the AGPL 3.0 only (`LICENSE`), or the [commercial licence](https://rule.codes/licence), which is not on sale yet.
+- The original's code: the MIT licence (`LICENSE-MIT`).
